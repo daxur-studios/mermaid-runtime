@@ -80,3 +80,8 @@ Several agents and the human may share this working tree at the same time. Treat
 - **Allowed:** read-only commands (`status`, `diff`, `log`, `show`, `blame`); `git add <specific paths>` + `git commit` for files **you** edited (never `git add .` or `-A`); `git switch -c <new-branch>`; `git pull --ff-only` on a clean tree.
 - Commit or push only when the user asks.
 - **If a dirty tree blocks you**, stop and ask the human. Don't tidy up.
+
+## Local package archives
+
+All local `.tgz` files go under `/ignore/packages/`, and `/ignore/` must be gitignored.
+Follow [Local package archives](docs/local-packages.md) for packing, dependency paths and clone setup.

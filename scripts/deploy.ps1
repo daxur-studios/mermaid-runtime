@@ -34,17 +34,27 @@ ng build mermaid-runtime
 if ($LASTEXITCODE -ne 0) { throw "ng build failed" }
 
 Write-Host "Packing..."
-Push-Location "dist\mermaid-runtime"
-npm pack --quiet
-if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm pack failed" }
-Pop-Location
+$localPackages = Join-Path $LibDir "ignore\packages"
+New-Item -ItemType Directory -Path $localPackages -Force | Out-Null
+npm pack ./dist/mermaid-runtime --pack-destination $localPackages --quiet
+if ($LASTEXITCODE -ne 0) { throw "npm pack failed" }
 
-$tgzSrc = "dist\mermaid-runtime\$tgzName"
+$tgzSrc = Join-Path $localPackages $tgzName
 if (-not (Test-Path $tgzSrc)) { throw "Expected tgz not found: $tgzSrc" }
 
 # ── 3. Copy to consumer ───────────────────────────────────────────────────────
-$tgzDst = Join-Path $ConsumerDir $tgzName
-Write-Host "`nCopying $tgzName → $ConsumerDir"
+$ConsumerDir = [IO.Path]::GetFullPath($ConsumerDir)
+$consumerRoot = git -C $ConsumerDir rev-parse --show-toplevel 2>$null
+if ($LASTEXITCODE -ne 0) { $consumerRoot = $ConsumerDir }
+$consumerPackages = Join-Path $consumerRoot "ignore\packages"
+New-Item -ItemType Directory -Path $consumerPackages -Force | Out-Null
+$consumerIgnore = Join-Path $consumerRoot ".gitignore"
+if (-not (Test-Path -LiteralPath $consumerIgnore) -or -not ((Get-Content -LiteralPath $consumerIgnore) -contains '/ignore/')) {
+    Add-Content -LiteralPath $consumerIgnore -Value "`n# Local package archives`n/ignore/"
+}
+$tgzDst = Join-Path $consumerPackages $tgzName
+$localSpec = 'file:' + [IO.Path]::GetRelativePath($ConsumerDir, $tgzDst).Replace('\', '/')
+Write-Host "`nCopying $tgzName → $consumerPackages"
 Copy-Item $tgzSrc $tgzDst -Force
 
 # ── 4. Update package-lock.json integrity ─────────────────────────────────────
@@ -76,10 +86,15 @@ Write-Host "`nInstalling in consumer..."
 $nodeModulesDir = Join-Path $ConsumerDir "node_modules"
 $installedPkg = Join-Path $nodeModulesDir ($pkgName -replace '/', '\')
 if (Test-Path $installedPkg) {
-    Remove-Item -Recurse -Force $installedPkg
+    $resolvedInstalled = [IO.Path]::GetFullPath($installedPkg)
+    $resolvedModules = [IO.Path]::GetFullPath($nodeModulesDir).TrimEnd('\') + '\'
+    if (-not $resolvedInstalled.StartsWith($resolvedModules, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Installed package path escaped consumer node_modules: $resolvedInstalled"
+    }
+    Remove-Item -LiteralPath $resolvedInstalled -Recurse -Force
 }
 Push-Location $ConsumerDir
-npm install --no-audit --no-fund --prefer-offline 2>&1 | Select-Object -Last 5
+npm install $localSpec --save-exact --no-audit --no-fund --prefer-offline 2>&1 | Select-Object -Last 5
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm install failed" }
 Pop-Location
  

@@ -451,7 +451,7 @@ npm run test:e2e:debug
 
 ## Local development (build → pack → deploy)
 
-Consumers install this library from a packed tgz (`file:./daxur-studios-mermaid-runtime-<version>.tgz`
+Consumers install this library from a packed tgz (`file:./ignore/packages/daxur-studios-mermaid-runtime-<version>.tgz`
 in their `package.json`), not a `file:` link to `dist/`, so a version-less tarball
 change still needs its package-lock integrity hash updated.
 

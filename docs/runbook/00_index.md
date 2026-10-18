@@ -65,3 +65,5 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 
+
+| 2026-10-18 | Owner standardized local package archives | [Pack/deploy scripts and agent guidance use ignored `ignore/packages/`](../local-packages.md); library pack command and deploy-script syntax checked | Restore local archives before installing a fresh clone |

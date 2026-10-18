@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "build": "ng build mermaid-runtime",
-    "pack": "ng build mermaid-runtime && cd dist/mermaid-runtime && npm pack",
+    "pack": "npm run build && node -e \"require('node:fs').mkdirSync('ignore/packages',{recursive:true})\" && npm pack ./dist/mermaid-runtime --pack-destination ./ignore/packages",
     "deploy": "pwsh -File scripts/deploy.ps1",
     "watch": "ng build mermaid-runtime --watch --configuration development",
     "demo": "ng serve demo",

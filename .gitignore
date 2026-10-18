@@ -43,3 +43,4 @@ Thumbs.db
 
 # Local-only files (packed tarballs and similar), never committed
 /ignore/
+*.tgz
