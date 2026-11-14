@@ -10,14 +10,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 })
 export class App {
   protected readonly navItems = [
-    { path: '/work-e2e', label: 'Work E2E' },
-    { path: '/large-flow', label: 'Large-flow lab' },
-    { path: '/fullscreen', label: 'Full screen' },
-    { path: '/constrained', label: 'Constrained' },
-    { path: '/subgraphs', label: 'Subgraphs & groups' },
-    { path: '/replay', label: 'Replay' },
-    { path: '/system-overview', label: 'System overview' },
-    { path: '/estate', label: 'Estate map' },
+    { path: '/workflows', label: 'Workflow lab' },
+    { path: '/graph-interactions', label: 'Graph interactions' },
+    { path: '/system-maps', label: 'System maps' },
     { path: '/cards', label: 'Cards & lists' },
   ];
 }

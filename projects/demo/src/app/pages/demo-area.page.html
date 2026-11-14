@@ -1,0 +1,10 @@
+<section class="demo-area">
+  <nav class="demo-area__tabs" [attr.aria-label]="areaTitle + ' demos'">
+    @for (tab of tabs; track tab.path) {
+      <a [routerLink]="tab.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ tab.label }}</a>
+    }
+  </nav>
+  <div class="demo-area__content">
+    <router-outlet />
+  </div>
+</section>

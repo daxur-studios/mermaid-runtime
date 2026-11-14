@@ -11,7 +11,7 @@ export default defineConfig({
     ['html', { open: 'never' }],
   ],
   use: {
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: 'http://127.0.0.1:4201',
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
     colorScheme: 'dark',
@@ -20,9 +20,9 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run demo -- --host 127.0.0.1 --port 4200',
-    url: 'http://127.0.0.1:4200/testing/layout-regression',
-    reuseExistingServer: !process.env['CI'],
+    command: 'npm run demo -- --host 127.0.0.1 --port 4201',
+    url: 'http://127.0.0.1:4201/testing/layout-regression',
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [

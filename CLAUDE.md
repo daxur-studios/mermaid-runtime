@@ -70,6 +70,10 @@ The full convention is in the [runbook index](docs/runbook/00_index.md#working-c
 - Rendering waits on `requestAnimationFrame`. A hidden or background browser pane never fires it, so renders stall in "settling". Check visuals with headless Playwright instead.
 - Layout changes: record measured SVG sizes (before/after) in the runbook, as in [runbook 05](docs/runbook/05_group-layout-spike.md).
 
+## Demo capture
+
+- For maintained narrated UI walkthroughs, follow [`adopt-stop-motion-capture`](node_modules/@daxur-studios/stop-motion-ui/skills/adopt-stop-motion-capture/SKILL.md). Keep generated runs beneath ignored `ignore/` and use real Playwright locators and app readiness signals.
+
 ## Consumers
 
 The main consumer is **Daxur Daemon** (Angular 20, zoneless). It installs a packed tarball via `npm run deploy` (consumer path in the gitignored `scripts/deploy.local.json`). Before changing a default or removing an API, search the consumer's usage and note the impact in the runbook. Daemon parts that may move into this library are tracked in [plan 09](docs/plans/09_daemon-extraction-candidates.md).

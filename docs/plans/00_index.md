@@ -1,6 +1,6 @@
 # Plans
 
-Updated: 2026-10-05. Status: Draft roadmap, open to discussion.
+Updated: 2026-11-05. Status: Draft roadmap, open to discussion.
 
 Source: [Runbook index](../runbook/00_index.md), [user context](../runbook/01_context-and-use-cases.md), [code baseline](../runbook/02_repository-baseline.md), [proposed direction](../runbook/03_direction-and-open-questions.md).
 
@@ -51,5 +51,6 @@ These explore alternatives for a design question (3–4 options, a recommendatio
 | [14 Estate map](14_estate-map-options.md) | Feature launchpad vs sync-link map vs estate explorer vs agent-first graph with thin UI, for a ~500-repo Kafka estate | Waiting for the user's pick; recommendation A on D's graph JSON with B's sync-link edges |
 | [15 Ideal estate model](15_ideal-estate-model.md) | Target data contract (components, links, features, health, environments) and an adoption ladder to compare real data against | Proposed; PoC built in the demo ([runbook 10](../runbook/10_estate-map-poc.md)); user checking it against work data |
 | [16 Graph card and list component](16_graph-card-options.md) | Integrated card + list wrapper vs compound primitives vs data-driven list vs card only | Built: Option A with mini flowchart header and slots; unit 134/134, demo /cards |
+| [17 Demo consolidation](17_demo-consolidation-options.md) | Group existing routes vs curate four areas vs one explorer | Done: Option B implemented and verified |
 
 
