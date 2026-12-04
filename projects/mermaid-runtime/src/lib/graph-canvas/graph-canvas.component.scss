@@ -22,6 +22,8 @@
   --mr-pattern-line-w: var(--mr-pattern-line-width, var(--app-graph-grid-line-width, 1px));
   --mr-background-blend-mode: normal;
   --mr-overlay-hover: var(--app-color-overlay-hover, rgba(255, 255, 255, 0.12));
+  --mr-stack-card-fill: var(--mat-sys-surface-container, #1c1f29);
+  --mr-stack-card-stroke: var(--mr-outline);
 
   background: var(--mr-surface);
   border: 1px solid var(--mr-outline);
@@ -438,6 +440,48 @@
 }
 
 :host ::ng-deep .mermaid .node.skipped {
+  opacity: 0.5 !important;
+}
+
+// ── Subgraph stacked behind-cards ──────────────────────────────────
+// Each behind-card carries `mr-node-decoration` so the parent node's status and
+// hover rules never repaint it; its own status class mirrors normal nodes.
+// Backdrops paint opaque `--mr-surface` behind each card so semi-transparent
+// status fills composite cleanly without deeper cards bleeding through.
+
+:host ::ng-deep .mermaid .node .mr-stack-card-backdrop {
+  fill: var(--mr-surface) !important;
+  stroke: none !important;
+}
+
+:host ::ng-deep .mermaid .node .mr-stack-card {
+  fill: var(--mr-stack-card-fill) !important;
+  stroke: var(--mr-stack-card-stroke) !important;
+  stroke-width: 1.5px !important;
+  transition:
+    fill 140ms ease,
+    stroke 140ms ease,
+    stroke-width 140ms ease,
+    opacity 140ms ease;
+}
+
+:host ::ng-deep .mermaid .node .mr-stack-card.running {
+  fill: var(--app-color-active-bg, rgba(33, 150, 243, 0.15)) !important;
+  stroke: var(--app-color-active, #2196f3) !important;
+  stroke-width: 3px !important;
+}
+
+:host ::ng-deep .mermaid .node .mr-stack-card.done {
+  fill: rgba(255, 255, 255, 0.06) !important;
+  stroke: var(--app-color-pass) !important;
+}
+
+:host ::ng-deep .mermaid .node .mr-stack-card.failed {
+  fill: var(--app-color-fail-bg) !important;
+  stroke: var(--app-color-fail) !important;
+}
+
+:host ::ng-deep .mermaid .node .mr-stack-card.skipped {
   opacity: 0.5 !important;
 }
 

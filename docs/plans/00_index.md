@@ -52,5 +52,6 @@ These explore alternatives for a design question (3–4 options, a recommendatio
 | [15 Ideal estate model](15_ideal-estate-model.md) | Target data contract (components, links, features, health, environments) and an adoption ladder to compare real data against | Proposed; PoC built in the demo ([runbook 10](../runbook/10_estate-map-poc.md)); user checking it against work data |
 | [16 Graph card and list component](16_graph-card-options.md) | Integrated card + list wrapper vs compound primitives vs data-driven list vs card only | Built: Option A with mini flowchart header and slots; unit 134/134, demo /cards |
 | [17 Demo consolidation](17_demo-consolidation-options.md) | Group existing routes vs curate four areas vs one explorer | Done: Option B implemented and verified |
+| [18 Subgraph stacked cards](18_subgraph-stacked-cards-options.md) | Neutral SVG stack vs status-tinted SVG stack vs layout-reserved stack vs fixed 2-card silhouette | Ready: 3D perspective layout-reserved stack, empty status-styled behind-cards propagating back-to-front |
 
 

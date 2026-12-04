@@ -59,7 +59,7 @@ The canvas paints status colours, outlines, and progress traces through CSS cust
 
 Also relies on Angular Material's M3 design tokens (`--mat-sys-primary`, `--mat-sys-surface`, `--mat-sys-outline`, `--mat-sys-outline-variant`, `--mat-sys-on-surface`, `--mat-sys-on-surface-variant`, `--mat-sys-surface-container(-high)`) for outlines, badges, and chrome. If your project already applies Angular Material's theme (`@include mat.theme(...)`), these exist already — nothing extra to do.
 
-Optional decorative variables (grid/background effect colours, sizes, hover overlay) all ship with sane defaults — see `graph-canvas.component.scss` if you want to override them.
+Optional decorative variables (grid/background effect colours, sizes, hover overlay, and stacked subgraph card defaults `--mr-stack-card-fill` / `--mr-stack-card-stroke`) all ship with sane defaults — see `graph-canvas.component.scss` if you want to override them.
 
 ## Core components
 
@@ -229,6 +229,10 @@ are marked `data-mr-routed="true"`. An arrow between groups that sit side by sid
 (not one after the other along the flow) is left as Mermaid drew it, and an arrow
 that skips over a phase runs down its source's lane without avoiding the groups
 in between.
+
+### Subgraph stacked cards
+
+Set `[showSubgraphStack]="true"` on `<mr-task-graph>` or `<mr-graph-canvas>` (opt-in; defaults to `false`) to show drillable subgraph nodes as a 3D receding stack of empty behind-cards in the outer view — one slice per child step (up to 50, with geometric perspective decay so deeper steps take less height). Only the front card carries the node label, overall status, corner `+` badge, and progress/selection rings. Behind-cards mirror normal node status styling (`running`, `done`, `failed`, `skipped`) and map child steps back-to-front so execution propagates forward toward the front card with zero Mermaid re-renders. Mermaid reserves the stack's exact vertical height so neighboring nodes and arrows never clip. Override idle behind-card colours with `--mr-stack-card-fill` and `--mr-stack-card-stroke`.
 
 ### `GraphCameraComponent` — generic pan/zoom wrapper
 

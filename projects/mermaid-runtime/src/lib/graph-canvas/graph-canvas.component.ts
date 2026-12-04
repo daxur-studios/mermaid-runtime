@@ -25,6 +25,7 @@ import { isGraphOutOfView } from "../graph-camera/camera-visibility.utils";
 import { computeFarLayout } from "./far-layout.utils";
 import { DEFAULT_FAR_ZOOM_SCALE, nextZoomBand, resolveFarLabel, shortenNodeName, type ZoomBand } from "./far-zoom.utils";
 import { formatDurationMs, getLiveNodeTimeMs, measureGroupTimeMs, summariseRun, type RunSettledEvent, type RunState } from "./run-summary.utils";
+import { computeSubgraphStackCards, computeSubgraphStackReservedHeight } from "./subgraph-stack.utils";
 
 export type GraphRenderPhase =
   | "idle"
@@ -317,6 +318,24 @@ const GROUP_TIME_GAP_PX = 6;
 
 /** Horizontal padding (px, scene units) inside the group time pill. */
 const GROUP_TIME_PADDING_X_PX = 6;
+
+/** Class of the empty bottom spacer inside a subgraph node's Mermaid label that reserves stack height. */
+const SUBGRAPH_STACK_SPACER_CLASS = "mr-node-stack-spacer";
+
+/** Class of the SVG group holding a subgraph node's receding behind-cards. */
+const SUBGRAPH_STACK_GROUP_CLASS = "mr-node-subgraph-stack";
+
+/** Class of each empty behind-card `<rect>` inside {@link SUBGRAPH_STACK_GROUP_CLASS}. */
+const SUBGRAPH_STACK_CARD_CLASS = "mr-stack-card";
+
+/** Class of the opaque surface `<rect>` behind each card so translucent status fills do not bleed through. */
+const SUBGRAPH_STACK_BACKDROP_CLASS = "mr-stack-card-backdrop";
+
+/** Data attribute storing Mermaid's original `.label-container` height before front-card shrinking. */
+const SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR = "mrStackOriginalHeight";
+
+/** Minimum front-card height (px) preserved when shrinking `.label-container` above a stack. */
+const SUBGRAPH_STACK_MIN_FRONT_HEIGHT_PX = 24;
 
 /** Group time text size as a share of the title pill's height. */
 const GROUP_TIME_FONT_RATIO = 0.62;
@@ -808,6 +827,16 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   readonly showSubgraphPreview = input<boolean>(true);
 
+  /**
+   * Whether drillable nodes show a 3D receding stack of empty behind-cards
+   * representing their child steps in the outer view.
+   *
+   * VALUE: Opt-in (defaults to `false`) so existing hosts keep their current
+   * layout untouched. Reserves real height in Mermaid so neighboring nodes and
+   * arrows never clip, and updates behind-card statuses without re-rendering.
+   */
+  readonly showSubgraphStack = input<boolean>(false);
+
   /** Whether to render the corner minimap overlay. */
   readonly showMinimap = input<boolean>(true);
 
@@ -1115,12 +1144,18 @@ export class GraphCanvasComponent implements AfterViewInit {
       .join(","),
   );
 
-  /** Joined `id:status` pairs — drives live status-class application (no re-render). */
-  private readonly statusKey = computed(() =>
-    this.activeNodes()
-      .map((node) => `${node.id}:${node.status}`)
-      .join(","),
-  );
+  /** Joined `id:status` pairs (plus child step statuses when stacked cards are enabled) — drives live status-class application (no re-render). */
+  private readonly statusKey = computed(() => {
+    const includeStack = this.showSubgraphStack();
+    return this.activeNodes()
+      .map((node) => {
+        if (!includeStack) return `${node.id}:${node.status}`;
+        const subgraph = this.resolveSubgraph(node);
+        const childStatuses = subgraph ? subgraph.nodes.map((child) => `${child.id}:${child.status}`).join("|") : "";
+        return `${node.id}:${node.status}[${childStatuses}]`;
+      })
+      .join(",");
+  });
 
   /** Joined node progress values — drives live progress-bar DOM updates. */
   private readonly progressKey = computed(() => {
@@ -1630,8 +1665,11 @@ export class GraphCanvasComponent implements AfterViewInit {
   private buildNodeDefinitionLine(node: MermaidRuntime.Node, alias: string, decoration: MermaidRuntime.NodeDecoration | undefined): string {
     const style = resolveNodeStyle(node, decoration, this.nodeKinds());
     const title = this.buildNodeLabel(decoration?.displayTitle ?? node.title, node.subtitle, style);
-    const reservedPreview = this.showSubgraphPreview() && this.resolveSubgraph(node) ? this.buildReservedContentHtml("subgraph-preview") : "";
-    const label = `${title}${reservedPreview}`;
+    const subgraph = this.resolveSubgraph(node);
+    const reservedPreview = this.showSubgraphPreview() && subgraph ? this.buildReservedContentHtml("subgraph-preview") : "";
+    const stackReservedHeight = this.readSubgraphStackReservedHeight(subgraph, style.shape);
+    const reservedStackSpacer = stackReservedHeight > 0 ? this.buildSubgraphStackSpacerHtml(stackReservedHeight) : "";
+    const label = `${title}${reservedPreview}${reservedStackSpacer}`;
     switch (style.shape) {
       case "diamond":
         return `  ${alias}{"${label}"}`;
@@ -1849,7 +1887,11 @@ export class GraphCanvasComponent implements AfterViewInit {
 
   /** Size of a node's drawn shape in scene units, or null when it cannot be measured. */
   private readNodeShapeBox(nodeElement: Element): { width: number; height: number } | null {
-    const shape = nodeElement.querySelector<SVGGraphicsElement>(".label-container, rect, polygon, path");
+    const shape =
+      this.findNodeShapeElement(nodeElement) ??
+      nodeElement.querySelector<SVGGraphicsElement>(
+        `rect:not(.${NODE_DECORATION_CLASS}), polygon:not(.${NODE_DECORATION_CLASS}), path:not(.${NODE_DECORATION_CLASS})`,
+      );
     if (!shape) return null;
     try {
       const box = shape.getBBox();
@@ -1981,6 +2023,31 @@ export class GraphCanvasComponent implements AfterViewInit {
   }
 
   /**
+   * Returns the stack height (px) to reserve below a subgraph node's label, or 0
+   * when stacked cards are disabled, the node has no child steps, or its shape is
+   * not rectangular.
+   *
+   * VALUE: Keeps the Mermaid label spacer and the post-render SVG stack driven by
+   * the exact same condition and height calculation.
+   */
+  private readSubgraphStackReservedHeight(
+    subgraph: MermaidRuntime.Graph | null,
+    shape: MermaidRuntime.NodeShape | undefined,
+  ): number {
+    if (!this.showSubgraphStack() || !subgraph || subgraph.nodes.length === 0) return 0;
+    if (shape && shape !== "rect" && shape !== "rounded") return 0;
+    return computeSubgraphStackReservedHeight(subgraph.nodes.length);
+  }
+
+  /**
+   * Builds the empty bottom spacer `<div>` baked into a subgraph node's Mermaid
+   * label so Mermaid/dagre reserves exact vertical room for its stacked behind-cards.
+   */
+  private buildSubgraphStackSpacerHtml(heightPx: number): string {
+    return `<div class='${SUBGRAPH_STACK_SPACER_CLASS}' style='height:${heightPx}px'></div>`;
+  }
+
+  /**
    * Reads a safe whole-number progress value from a task-run node.
    *
    * PURPOSE: Avoid pushing null, NaN, or out-of-range progress into Mermaid HTML
@@ -2046,7 +2113,6 @@ export class GraphCanvasComponent implements AfterViewInit {
       return;
     }
 
-    this.applySelectedNodeClass(this.highlightedNodeId());
     const renderedGraphHost = this.readRenderedGraphHost();
     if (!renderedGraphHost?.querySelector(".node")) return;
     this.measureGroupFootprints(renderedGraphHost);
@@ -2055,8 +2121,10 @@ export class GraphCanvasComponent implements AfterViewInit {
     // Clear hashes on structural parent re-render so all subgraph previews are redrawn
     this.subgraphStructureHashes.clear();
 
-    // A structural re-render produces fresh, class-less nodes; re-apply status.
+    // A structural re-render produces fresh, class-less nodes; re-apply status
+    // (which also shrinks stacked subgraph front cards before outlines/rings read them).
     this.applyStatusClasses();
+    this.applySelectedNodeClass(this.highlightedNodeId());
     this.applySubgraphPreviews();
     this.applyNodeProgressBars();
 
@@ -2768,6 +2836,117 @@ export class GraphCanvasComponent implements AfterViewInit {
   }
 
   /**
+   * Renders or updates a subgraph node's 3D receding behind-card stack, shrinking
+   * `.label-container` back to the front card's height so rings and badges hug
+   * the front card while behind-cards fill the reserved Mermaid layout space.
+   *
+   * VALUE: Idempotent and zero-re-render on live child status updates — once the
+   * card `<rect>`s are created, subsequent status ticks only toggle CSS classes.
+   */
+  private applySubgraphStack(
+    nodeElement: Element,
+    subgraph: MermaidRuntime.Graph | null,
+    shape: MermaidRuntime.NodeShape | undefined,
+    statusStyles: MermaidRuntime.StatusStyleMap,
+  ): void {
+    const existingGroup = nodeElement.querySelector<SVGGElement>(`:scope > .${SUBGRAPH_STACK_GROUP_CLASS}`);
+    const shapeEl = this.findNodeShapeElement(nodeElement);
+    const reservedHeight = this.readSubgraphStackReservedHeight(subgraph, shape);
+
+    if (!shapeEl || !(shapeEl instanceof SVGRectElement) || reservedHeight <= 0 || !subgraph) {
+      existingGroup?.remove();
+      if (shapeEl instanceof SVGRectElement && shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR]) {
+        shapeEl.setAttribute("height", shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR]);
+        delete shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR];
+      }
+      return;
+    }
+
+    const originalHeight = shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR]
+      ? Number(shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR])
+      : shapeEl.height.baseVal.value;
+    if (!shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR]) {
+      shapeEl.dataset[SUBGRAPH_STACK_ORIGINAL_HEIGHT_ATTR] = String(originalHeight);
+    }
+
+    const frontHeight = Math.max(SUBGRAPH_STACK_MIN_FRONT_HEIGHT_PX, originalHeight - reservedHeight);
+    if (shapeEl.height.baseVal.value !== frontHeight) {
+      shapeEl.setAttribute("height", String(frontHeight));
+    }
+
+    const frontRect = {
+      x: shapeEl.x.baseVal.value,
+      y: shapeEl.y.baseVal.value,
+      width: shapeEl.width.baseVal.value,
+      height: frontHeight,
+      rx: shapeEl.rx?.baseVal?.value ?? 0,
+    };
+
+    const cards = computeSubgraphStackCards(frontRect, subgraph.nodes, statusStyles);
+    if (cards.length === 0) {
+      existingGroup?.remove();
+      return;
+    }
+
+    let group = existingGroup;
+    if (!group) {
+      group = document.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
+      group.classList.add(SUBGRAPH_STACK_GROUP_CLASS, NODE_DECORATION_CLASS);
+      group.setAttribute("pointer-events", "none");
+      nodeElement.insertBefore(group, shapeEl);
+    }
+
+    const transform = shapeEl.getAttribute("transform");
+    if (transform) group.setAttribute("transform", transform);
+    else group.removeAttribute("transform");
+
+    const existingCards = Array.from(group.querySelectorAll<SVGRectElement>(`:scope > rect.${SUBGRAPH_STACK_CARD_CLASS}`));
+    const statusClasses = this.statusClassNames();
+
+    if (existingCards.length === cards.length) {
+      for (let i = 0; i < cards.length; i++) {
+        const cardEl = existingCards[i];
+        cardEl.classList.remove(...statusClasses);
+        if (cards[i].statusClass) cardEl.classList.add(cards[i].statusClass!);
+      }
+      return;
+    }
+
+    group.replaceChildren();
+    const doc = nodeElement.ownerDocument;
+    const setRectAttrs = (rect: SVGRectElement, box: { x: number; y: number; width: number; height: number; rx: number }): void => {
+      rect.setAttribute("x", String(box.x));
+      rect.setAttribute("y", String(box.y));
+      rect.setAttribute("width", String(box.width));
+      rect.setAttribute("height", String(box.height));
+      if (box.rx > 0) {
+        rect.setAttribute("rx", String(box.rx));
+        rect.setAttribute("ry", String(box.rx));
+      }
+    };
+
+    for (const card of cards) {
+      const backdrop = doc.createElementNS(SVG_NAMESPACE, "rect") as SVGRectElement;
+      backdrop.classList.add(SUBGRAPH_STACK_BACKDROP_CLASS, NODE_DECORATION_CLASS);
+      setRectAttrs(backdrop, card);
+      group.appendChild(backdrop);
+
+      const cardEl = doc.createElementNS(SVG_NAMESPACE, "rect") as SVGRectElement;
+      cardEl.classList.add(SUBGRAPH_STACK_CARD_CLASS, NODE_DECORATION_CLASS);
+      if (card.statusClass) cardEl.classList.add(card.statusClass);
+      cardEl.dataset["mrStackDepth"] = String(card.depth);
+      setRectAttrs(cardEl, card);
+      group.appendChild(cardEl);
+    }
+
+    // Opaque front-card backdrop prevents behind-cards from bleeding through translucent front-card status fills.
+    const frontBackdrop = doc.createElementNS(SVG_NAMESPACE, "rect") as SVGRectElement;
+    frontBackdrop.classList.add(SUBGRAPH_STACK_BACKDROP_CLASS, NODE_DECORATION_CLASS);
+    setRectAttrs(frontBackdrop, frontRect);
+    group.appendChild(frontBackdrop);
+  }
+
+  /**
    * Creates, updates, or removes a drillable node's corner badge: a small
    * circle-plus-cross glyph centred on the node shape's own top-right corner.
    *
@@ -2968,17 +3147,20 @@ export class GraphCanvasComponent implements AfterViewInit {
       element.classList.remove(...stripClasses);
       const statusClass = styles[node.status]?.className;
       if (statusClass) element.classList.add(statusClass);
+      const subgraph = this.resolveSubgraph(node);
+      const hasSubgraph = !!subgraph;
+      const nodeStyle = resolveNodeStyle(node, this.decorations()[node.id], this.nodeKinds());
+      this.applySubgraphStack(element, subgraph, nodeStyle.shape, styles);
       if (node.id === currentId) {
         element.classList.add(CURRENT_NODE_CLASS);
         this.applyShapeOutlineOverlay(element, CURRENT_OUTLINE_CLASS, NODE_OUTLINE_OFFSET_PX);
       } else {
         this.removeShapeOutlineOverlay(element, CURRENT_OUTLINE_CLASS);
       }
-      const hasSubgraph = !!this.resolveSubgraph(node);
       if (hasSubgraph) element.classList.add(HAS_SUBGRAPH_CLASS);
       this.applySubgraphBadge(element, hasSubgraph);
       this.applyNodeBadge(element, this.decorations()[node.id]?.badge);
-      this.applyNodeIcon(element, resolveNodeStyle(node, this.decorations()[node.id], this.nodeKinds()).icon);
+      this.applyNodeIcon(element, nodeStyle.icon);
       this.applyNodeReadout(element, node, nowMs);
       this.applyFarLabel(element, node, nowMs);
 

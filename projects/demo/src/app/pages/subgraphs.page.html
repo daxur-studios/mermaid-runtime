@@ -1,0 +1,58 @@
+<section class="shell" [class.shell--light]="theme() === 'light'">
+  <div class="page-copy">
+    <div class="header-row">
+      <div>
+        <h1>Subgraphs &amp; groups</h1>
+        <p>Double-click any drillable node to open its child graph, or step through the stacked cards to watch child status propagate back-to-front.</p>
+      </div>
+      <div class="controls" role="toolbar" aria-label="Subgraph view controls">
+        <label class="control">
+          <span>Scenario</span>
+          <select aria-label="Scenario" [value]="scenario()" (change)="onScenarioChange($event)">
+            <option value="stacked">Stacked cards (2 / 4 / 10 / 50 steps)</option>
+            <option value="publishing">Publishing workflow</option>
+          </select>
+        </label>
+        <label class="control control--check">
+          <input type="checkbox" [checked]="showSubgraphStack()" (change)="onStackToggle($event)" />
+          <span>Stacked cards</span>
+        </label>
+        <label class="control control--check">
+          <input type="checkbox" [checked]="showSubgraphPreview()" (change)="onPreviewToggle($event)" />
+          <span>Inline preview</span>
+        </label>
+        <label class="control">
+          <span>Direction</span>
+          <select aria-label="Direction" [value]="direction()" (change)="onDirectionChange($event)">
+            <option value="TD">Top-down (TD)</option>
+            <option value="LR">Left-right (LR)</option>
+          </select>
+        </label>
+        <label class="control">
+          <span>Theme</span>
+          <select aria-label="Theme" [value]="theme()" (change)="onThemeChange($event)">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+        @if (scenario() === 'stacked') {
+          <button type="button" class="btn" (click)="stepForward()">Step forward</button>
+          <button type="button" class="btn btn--ghost" (click)="resetProgress()">Reset</button>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="graph">
+    <mr-task-graph
+      [nodes]="nodes()"
+      [transitions]="transitions()"
+      [groups]="groups()"
+      [showInspector]="true"
+      [showSubgraphStack]="showSubgraphStack()"
+      [showSubgraphPreview]="showSubgraphPreview()"
+      [(direction)]="direction"
+      [mermaidTheme]="theme()"
+      [rootLabel]="rootLabel()"
+    />
+  </div>
+</section>

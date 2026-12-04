@@ -18,6 +18,7 @@ Started: 2026-10-05. Purpose: retain compact context, findings, decisions, and e
 | [10 Estate map PoC](10_estate-map-poc.md) | Plan 15 contract built in the demo: feature selection, sync links with outbox hops, environments, simulated health run, copy links |
 | [11 Graph card component](11_graph-card-component.md) | Reusable mermaid runtime card & list component with mini preview header; option paper plan 16 |
 | [12 Demo consolidation and narrated walkthrough](12_demo-consolidation-and-walkthrough.md) | Route/E2E inventory, three navigation options, Stop Motion UI setup and walkthrough evidence |
+| [13 Subgraph stacked cards](13_subgraph-stacked-cards.md) | Planning a receding stacked-card outer view for subgraph nodes; option paper plan 18 |
 | [Plan index](../plans/00_index.md) | Proposed sequence of work and acceptance criteria |
 
 Two sessions drafted docs concurrently on 2026-10-05; they were merged into this single sequence the same day (the other session's kickoff/conventions drafts were folded into this index and [02 Repository baseline](02_repository-baseline.md); its option papers became plans 04–07).
@@ -65,5 +66,6 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-10-10 | Built `<mr-graph-card>` and `<mr-graph-card-list>` components with mini flowchart headers and customizable slots | [Runbook 11](11_graph-card-component.md) and [Plan 16](../plans/16_graph-card-options.md); demo `/cards`; unit tests 134/134, build OK | User review at `npm run demo`; try in consumer apps |
 | 2026-10-18 | Owner standardized local package archives | [Pack/deploy scripts and agent guidance use ignored `ignore/packages/`](../local-packages.md); library pack command and deploy-script syntax checked | Restore local archives before installing a fresh clone |
 | 2026-11-05 | Consolidated demo navigation and added narrated Stop Motion UI walkthrough | [Runbook 12](12_demo-consolidation-and-walkthrough.md): four areas, legacy routes retained, E2E 35/35, build and instruction checks pass, two MP4 captures with narration-cache reuse | User review of the generated walkthrough; run outputs remain ignored |
+| 2026-12-04 | Planned and built 3D stacked-card outer view for subgraph nodes (`[showSubgraphStack]`) | [Runbook 13](13_subgraph-stacked-cards.md) and [Plan 18](../plans/18_subgraph-stacked-cards-options.md): build OK, unit 141/141, E2E 36/36, instruction check OK; interactive 2/4/10/50-step demo on `/graph-interactions/subgraphs` | User review at `npm run demo` (dark/light, `TD`/`LR`, ring clearance) |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.

@@ -109,6 +109,19 @@ export const NODE_LABEL_CSS = `
   line-height: ${NODE_LABEL_LINE_HEIGHT};
   overflow-wrap: anywhere;
 }
+.node .nodeLabel:has(.mr-node-stack-spacer) {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 0;
+}
+.node .nodeLabel .mr-node-stack-spacer {
+  grid-column: 1 / -1;
+  width: 0;
+  pointer-events: none;
+  user-select: none;
+}
 .node .nodeLabel p {
   margin: 0;
   line-height: ${NODE_LABEL_LINE_HEIGHT};
