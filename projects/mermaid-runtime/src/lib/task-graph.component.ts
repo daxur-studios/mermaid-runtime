@@ -187,9 +187,9 @@ export class TaskGraphComponent {
 
   /**
    * Whether drillable nodes show a 3D receding stack of empty behind-cards
-   * representing their child steps in the outer view (see `GraphCanvasComponent.showSubgraphStack`).
+   * representing their child steps in the outer view (defaults to `true`; see `GraphCanvasComponent.showSubgraphStack`).
    */
-  readonly showSubgraphStack = input<boolean>(false);
+  readonly showSubgraphStack = input<boolean>(true);
 
   /** Whether to render the corner minimap overlay. */
   readonly showMinimap = input<boolean>(true);

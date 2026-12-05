@@ -50,6 +50,11 @@ The user asked to plan a **stacked view for subgraph nodes** in the outer graph 
 - Subgraphs with >50 steps bucket into 50 cards (prioritising `running` > `failed` > `done` > `skipped` per bucket).
 - Not yet tested in Daxur Daemon (consumer app) or visually reviewed by the user in light mode / `LR` direction.
 
+## Default changed to `true` (2026-12-04, user-requested)
+
+- User requested stacked cards to be enabled by default (`showSubgraphStack = input<boolean>(true)` on `GraphCanvasComponent` and `TaskGraphComponent`).
+- **Consumer impact:** Existing hosts (including Daxur Daemon) that render drillable rectangular subgraph nodes will now automatically show the 3D stacked-cards view (with Mermaid reserving the stack height) unless they pass `[showSubgraphStack]="false"`. Non-rectangular shapes and nodes without subgraphs are unaffected.
+
 ## Next
 
 User review at `npm run demo` (`/graph-interactions/subgraphs`) — check dark/light themes, `TD`/`LR`, and progress ring clearance over the top behind-card edge.

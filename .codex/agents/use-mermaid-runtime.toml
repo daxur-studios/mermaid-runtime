@@ -54,7 +54,7 @@ imports: [TaskGraphComponent]
   [rootLabel]="'My Graph'"
   [showBreadcrumb]="true"
   [showSubgraphPreview]="true"
-  [showSubgraphStack]="false"
+  [showSubgraphStack]="true"
   [subgraphResolver]="subgraphResolver()"
   [path]="graphPath()"
   [followExecution]="true"
@@ -86,7 +86,7 @@ Paint from data you already pass — nothing to wire up beyond the theming vars 
 
 - **Selected ring** (`[selectedNodeId]`) and **current ring** (`[currentNodeId]`) are two separate rings, same offset today — a node that's both shows overlapping, not nested, rings.
 - **Progress trace** grows along the node border with `progressPercent`, with an `NN%` badge on the bottom-right border; green (`--app-color-pass`) normally, red (`--app-color-fail`) once `status: 'failed'`. `activeChildNodeProgresses` adds one fainter ring per running child. Rings show only on unfinished nodes above 0% unless `[progressRings]="'always'"`; `[childProgressRings]="false"` hides the child rings.
-- **Subgraph corner badge**: drillable nodes get a solid accent border + a small "+" badge top-right, not a dashed outline. Set `[showSubgraphStack]="true"` (opt-in, default `false`) to also draw a 3D receding stack of empty behind-cards beneath each drillable rectangular node — one per child step (up to 50), styled identically to normal nodes and updated back-to-front on live status changes without re-rendering Mermaid (tokens: `--mr-stack-card-fill`, `--mr-stack-card-stroke`).
+- **Subgraph corner badge & stacked cards**: drillable nodes get a solid accent border + a small "+" badge top-right, not a dashed outline, and by default (`[showSubgraphStack]="true"`; set `false` to opt out) draw a 3D receding stack of empty behind-cards beneath each drillable rectangular node — one per child step (up to 50), styled identically to normal nodes and updated back-to-front on live status changes without re-rendering Mermaid (tokens: `--mr-stack-card-fill`, `--mr-stack-card-stroke`).
 
 ## Relocating built-in chrome (minimap / camera controls / breadcrumb)
 

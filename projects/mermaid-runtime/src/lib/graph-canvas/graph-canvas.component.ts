@@ -831,11 +831,11 @@ export class GraphCanvasComponent implements AfterViewInit {
    * Whether drillable nodes show a 3D receding stack of empty behind-cards
    * representing their child steps in the outer view.
    *
-   * VALUE: Opt-in (defaults to `false`) so existing hosts keep their current
-   * layout untouched. Reserves real height in Mermaid so neighboring nodes and
-   * arrows never clip, and updates behind-card statuses without re-rendering.
+   * VALUE: Enabled by default (`true`); set `false` to opt out. Reserves real
+   * height in Mermaid so neighboring nodes and arrows never clip, and updates
+   * behind-card statuses without re-rendering.
    */
-  readonly showSubgraphStack = input<boolean>(false);
+  readonly showSubgraphStack = input<boolean>(true);
 
   /** Whether to render the corner minimap overlay. */
   readonly showMinimap = input<boolean>(true);
