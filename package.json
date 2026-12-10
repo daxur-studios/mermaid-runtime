@@ -5,6 +5,8 @@
     "ng": "ng",
     "build": "ng build mermaid-runtime",
     "pack": "npm run build && node -e \"require('node:fs').mkdirSync('ignore/packages',{recursive:true})\" && npm pack ./dist/mermaid-runtime --pack-destination ./ignore/packages",
+    "publish:check": "npm run build && npm publish ./dist/mermaid-runtime --dry-run --access public --registry https://registry.npmjs.org/",
+    "publish:mermaid-runtime": "npm run build && npm publish ./dist/mermaid-runtime --access public --registry https://registry.npmjs.org/",
     "deploy": "pwsh -File scripts/deploy.ps1",
     "watch": "ng build mermaid-runtime --watch --configuration development",
     "demo": "ng serve demo",
