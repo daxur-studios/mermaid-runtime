@@ -30,6 +30,7 @@ const FAR_PENDING_OPACITY = '0.5';
 async function openGroupedRun(page: Page): Promise<void> {
   await page.goto('/work-e2e');
   await page.getByRole('combobox', { name: 'View', exact: true }).selectOption({ label: 'Grouped steps' });
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Step times' }).check();
   await page.getByRole('checkbox', { name: 'Step details' }).uncheck();
   await waitForStableGraph(page);

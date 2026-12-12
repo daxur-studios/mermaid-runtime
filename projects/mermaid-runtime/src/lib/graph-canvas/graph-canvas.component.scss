@@ -1,6 +1,7 @@
 :host {
   position: relative;
   display: block;
+  container-type: inline-size;
   width: 100%;
   height: 100%;
   min-height: inherit;
@@ -177,10 +178,13 @@
   z-index: 2;
   max-width: calc(100% - 24px);
 }
-@media (max-width: 900px) {
+// A viewer can occupy a narrow panel inside a wide browser window.
+@container (max-width: 900px) {
   .graph-canvas__layout--with-detail {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(20rem, 1fr) auto;
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+
+    .graph-canvas__viewport { min-height: 0; }
   }
 }
 
@@ -210,12 +214,16 @@
 // Drillable nodes (those with a subgraph) get a solid accent outline; the
 // corner badge (.mr-node-subgraph-badge-*, below) is what signals a
 // double-click enters them, so the outline itself doesn't need to dash.
+:host ::ng-deep .mermaid .node.has-subgraph {
+  --mr-node-border-width: 1.5px;
+}
+
 :host ::ng-deep .mermaid .node.has-subgraph .basic,
 :host ::ng-deep .mermaid .node.has-subgraph .label-container,
 :host ::ng-deep .mermaid .node.has-subgraph polygon:not(.mr-node-decoration),
 :host ::ng-deep .mermaid .node.has-subgraph rect:not(.sg-detailed-box):not(.mr-node-decoration) {
   stroke: var(--mat-sys-primary) !important;
-  stroke-width: 1.5px !important;
+  stroke-width: var(--mr-node-border-width) !important;
 }
 
 // Corner badge on drillable nodes — a small filled circle with a "+" glyph,
@@ -262,13 +270,17 @@
     filter 140ms ease;
 }
 
+:host ::ng-deep .mermaid .node:hover {
+  --mr-node-border-width: 3px;
+}
+
 :host ::ng-deep .mermaid .node:hover .basic,
 :host ::ng-deep .mermaid .node:hover .label-container,
 :host ::ng-deep .mermaid .node:hover polygon:not(.mr-node-decoration),
 :host ::ng-deep .mermaid .node:hover rect:not(.sg-detailed-box):not(.mr-node-decoration) {
   filter: brightness(1.2);
   stroke: var(--mat-sys-primary) !important;
-  stroke-width: 3px !important;
+  stroke-width: var(--mr-node-border-width) !important;
 }
 
 // The subtitle, its {{placeholders}}, the chip and the icon keep their own colours (see NODE_LABEL_CSS).
@@ -414,13 +426,17 @@
 
 // ── Status classes ─────────────────────────────────────────────────
 
+:host ::ng-deep .mermaid .node.running {
+  --mr-node-border-width: 3px;
+}
+
 :host ::ng-deep .mermaid .node.running .basic,
 :host ::ng-deep .mermaid .node.running .label-container,
 :host ::ng-deep .mermaid .node.running polygon:not(.mr-node-decoration),
 :host ::ng-deep .mermaid .node.running rect:not(.sg-detailed-box):not(.mr-node-decoration) {
   fill: var(--app-color-active-bg, rgba(33, 150, 243, 0.15)) !important;
   stroke: var(--app-color-active, #2196f3) !important;
-  stroke-width: 3px !important;
+  stroke-width: var(--mr-node-border-width) !important;
 }
 
 :host ::ng-deep .mermaid .node.done .basic,
@@ -474,6 +490,20 @@
 :host ::ng-deep .mermaid .node .mr-stack-card.done {
   fill: rgba(255, 255, 255, 0.06) !important;
   stroke: var(--app-color-pass) !important;
+}
+
+// Only soften successful layers that compete with a visible progress trace.
+// The front card, other statuses and the finished stack keep their host colours.
+:host ::ng-deep .mermaid .node.running:has(> .mr-node-progress-trace) .mr-stack-card.done {
+  fill: var(--mr-stack-progress-fill, rgba(255, 255, 255, 0.06)) !important;
+  stroke: var(--mr-stack-progress-stroke, var(--app-color-pass)) !important;
+  opacity: var(--mr-stack-progress-opacity, 0.32);
+}
+
+// Every running child keeps its layer, including the last one. Dim only the
+// parent shape, and only when the stack itself shows a running layer.
+:host ::ng-deep .mermaid .node.running > .mr-node-subgraph-stack:has(> .mr-stack-card.running) ~ .label-container {
+  opacity: var(--mr-stack-secondary-opacity, 1);
 }
 
 :host ::ng-deep .mermaid .node .mr-stack-card.failed {
@@ -615,11 +645,8 @@
 }
 
 // ── Shape-offset outline rings & progress trace ─────────────────────
-// The selected/current rings and the progress trace are separate SVG
-// elements (a `<rect>`/`<polygon>` or `<path>` sibling of the node's own
-// shape), built in graph-canvas.component.ts by reading and offsetting
-// Mermaid's own rendered node geometry — not a fill/stroke on the node
-// shape itself, so they read as a ring *around* the node, never touching it.
+// Overall progress overlays the border. Child rings sit between it and
+// the selection and current-node outlines.
 
 :host ::ng-deep .mermaid .node .mr-node-outline-selected {
   fill: none !important;
@@ -638,21 +665,27 @@
   // `!important` here (not just on the .failed override below) because
   // Mermaid's own generated per-diagram theme CSS sets a default stroke on
   // every `.node path`, at higher specificity than this plain class selector.
-  stroke: var(--app-color-pass) !important;
+  stroke: var(--mr-progress-color, springgreen) !important;
   stroke-linecap: round;
-  stroke-width: 2.5px;
+  stroke-width: 2.5px !important;
   transition:
     stroke-dashoffset 200ms ease,
     stroke 140ms ease;
 }
 
+// The camera scales the entire SVG. Compensate only below the screen-space
+// floor so the dash lengths and percentage still follow the scaled geometry.
+:host ::ng-deep .mermaid .node .mr-node-progress-trace--border {
+  stroke-width: max(var(--mr-node-border-width, 1px), calc(var(--mr-progress-min-width, 2px) / var(--zoom-scale, 1))) !important;
+}
+
 :host ::ng-deep .mermaid .node.failed .mr-node-progress-trace {
-  stroke: var(--app-color-fail) !important;
+  stroke: var(--app-color-fail, #f44336) !important;
 }
 
 // One fainter ring per running child node, stacked outside the overall ring.
-:host ::ng-deep .mermaid .node .mr-node-progress-trace--child {
-  opacity: var(--mr-progress-child-ring-opacity, 0.5);
+:host ::ng-deep .mermaid .node .mr-node-progress-trace--child:not(.mr-node-progress-trace--border) {
+  opacity: var(--mr-progress-child-ring-opacity, 0.7);
 }
 
 // The overall percentage: a small pill on the node's bottom-right border, so
@@ -660,28 +693,34 @@
 // `!important` on the pill: Mermaid's ID-scoped theme CSS styles `.node rect`.
 :host ::ng-deep .mermaid .node .mr-node-progress-badge rect {
   fill: var(--mr-progress-badge-fill, var(--mr-surface)) !important;
-  stroke: var(--mr-progress-badge-stroke, var(--app-color-pass)) !important;
+  stroke: var(--mr-progress-badge-stroke, var(--mr-progress-color, springgreen)) !important;
   stroke-width: 1px !important;
 }
 
 :host ::ng-deep .mermaid .node.failed .mr-node-progress-badge rect {
-  stroke: var(--app-color-fail) !important;
+  stroke: var(--app-color-fail, #f44336) !important;
 }
 
 :host ::ng-deep .mermaid .node .mr-node-progress-badge text {
   fill: var(--mr-progress-badge-text, var(--mat-sys-on-surface, #e6e6e6)) !important;
   font-size: var(--mr-progress-badge-font-size, 9px);
+  // Chromium can paint an empty pill on first fit at 4x zoom on a 2x display.
+  text-rendering: geometricPrecision;
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
 
 // ── Node Outline Pulse Animations ───────────────────────────────────
 
+:host ::ng-deep .mermaid .node.pulse-active {
+  --mr-node-border-width: 6px;
+}
+
 :host ::ng-deep .mermaid .node.pulse-active .basic,
 :host ::ng-deep .mermaid .node.pulse-active .label-container,
 :host ::ng-deep .mermaid .node.pulse-active polygon:not(.mr-node-decoration),
 :host ::ng-deep .mermaid .node.pulse-active rect:not(.sg-detailed-box):not(.mr-node-decoration) {
-  stroke-width: 6px !important;
+  stroke-width: var(--mr-node-border-width) !important;
   transition: stroke-width 0.1s cubic-bezier(0.1, 0.8, 0.3, 1) !important;
 }
 

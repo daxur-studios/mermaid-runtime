@@ -17,14 +17,22 @@
       (click)="copyNodeForAgent(node)"
       [matTooltip]="copiedNodeId() === node.id ? 'Copied!' : 'Copy node details for Agent'"
     >
-      <mat-icon style="font-size: 14px; width: 14px; height: 14px; line-height: 14px;">content_copy</mat-icon>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="8" y="8" width="13" height="13" rx="2" />
+        <path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1" />
+      </svg>
       <span>{{ copiedNodeId() === node.id ? 'Copied!' : 'Copy for Agent' }}</span>
     </button>
   </div>
 
   @if (hasSubgraph()) {
     <button type="button" class="graph-inspector__enter-subgraph" (click)="enterSubgraph.emit()">
-      <mat-icon>account_tree</mat-icon>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="2" y="9" width="6" height="6" rx="1" />
+        <rect x="16" y="2" width="6" height="6" rx="1" />
+        <rect x="16" y="16" width="6" height="6" rx="1" />
+        <path d="M8 12h4M16 5h-4v14h4" />
+      </svg>
       <span>Enter subgraph</span>
     </button>
   }
@@ -70,12 +78,13 @@
 
   @if (node.progressPercent != null || (node.activeChildNodeProgresses && node.activeChildNodeProgresses.length > 0)) {
     @if (node.progressPercent != null) {
-      <div class="graph-inspector__progress">
+      <div class="graph-inspector__progress" role="progressbar" aria-label="Overall progress" [attr.aria-valuenow]="node.progressPercent">
         <div class="graph-inspector__progress-bar" [style.width.%]="node.progressPercent"></div>
       </div>
     }
     @for (pct of node.activeChildNodeProgresses || []; track $index) {
-      <div class="graph-inspector__progress" style="opacity: 0.5; margin-top: 4px;">
+      <div class="graph-inspector__progress graph-inspector__progress--child" role="progressbar"
+           [attr.aria-label]="'Child progress ' + ($index + 1)" [attr.aria-valuenow]="pct">
         <div class="graph-inspector__progress-bar" [style.width.%]="pct"></div>
       </div>
     }

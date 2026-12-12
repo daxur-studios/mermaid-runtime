@@ -11,6 +11,10 @@
 }
 
 .shell--light {
+  --app-color-active-bg: #e2e7ff;
+  --app-color-active: #5362c4;
+  --app-color-pass: #087955;
+  --mr-progress-color: #00974c;
   --mr-surface: #f7f8fb;
   --mr-outline: #c6cdd9;
   --mr-stack-card-fill: #eef1f7;
@@ -23,6 +27,50 @@
   --mat-sys-outline-variant: #c6cdd9;
   --mat-sys-primary: #2563eb;
   --mat-sys-on-primary: #ffffff;
+}
+
+// The presets use only inherited host tokens, including the inspector bars.
+[data-progress-style='front'] {
+  --mr-stack-secondary-opacity: 0.32;
+}
+
+[data-progress-style='original'],
+[data-progress-style='fill'],
+[data-progress-style='gold'],
+[data-progress-style='pulse'] {
+  --mr-stack-progress-opacity: 1;
+}
+
+[data-progress-style='fill'] {
+  --mr-stack-progress-fill: color-mix(in srgb, var(--app-color-pass) 52%, var(--mat-sys-surface));
+  --mr-stack-progress-stroke: var(--mat-sys-surface);
+}
+
+[data-progress-style='gold'] {
+  --mr-progress-color: #ffcf57;
+}
+
+.shell--light [data-progress-style='gold'] {
+  --mr-progress-color: #9c6000;
+}
+
+// Animate brightness only. A moving dash would misrepresent a fixed percentage.
+@property --demo-child-opacity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.7;
+}
+
+@keyframes child-ring-pulse {
+  from { --demo-child-opacity: 0.48; }
+  to { --demo-child-opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-progress-style='pulse'].has-child-progress {
+    --mr-progress-child-ring-opacity: var(--demo-child-opacity);
+    animation: child-ring-pulse 1.25s ease-in-out infinite alternate;
+  }
 }
 
 .header-row {
@@ -71,10 +119,17 @@
   font-size: 0.82rem;
   cursor: pointer;
 
-  &--ghost {
+  &--ghost,
+  &[aria-pressed="false"] {
     background: transparent;
     color: var(--ink, #e6e8ee);
   }
+}
+
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .graph {

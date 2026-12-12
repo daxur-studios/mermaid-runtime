@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { from } from 'rxjs';
 
@@ -75,7 +74,7 @@ const TASK_RUN_REF_JSON_INDENT_SPACES = 2;
   templateUrl: './graph-inspector.component.html',
   styleUrl: './graph-inspector.component.scss',
   host: { class: 'mr-graph-inspector' },
-  imports: [CommonModule, MatIconModule, MatTooltipModule],
+  imports: [CommonModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GraphInspectorComponent {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectWholeGraph } from './fixtures/graph-bounds';
 import { waitForStableGraph } from './fixtures/layout-probe';
 
 /** Longest (ms) a small random run may take to finish at the fastest cadence. */
@@ -59,6 +60,10 @@ test('the Random graph button draws a graph, and the same seed always draws the 
   await waitForStableGraph(page);
   await enterSeed(page, FIXED_SEED);
   const first = await readNodeTitles(page);
+  await expect(page).toHaveURL(/seed=4242/);
+  await page.reload();
+  await waitForStableGraph(page);
+  expect(await readNodeTitles(page), 'reload reproduces the seed and view').toEqual(first);
   const summary = await readSummary(page);
   expect(first.length, 'every step is drawn').toBe(summary.steps);
 
@@ -101,11 +106,21 @@ test('pressing Random graph again keeps drawing new graphs without a render erro
   await waitForStableGraph(page);
   await chooseSize(page, 'Large');
   const seeds = new Set<string>();
-  for (let press = 0; press < 5; press++) {
-    seeds.add(await page.getByRole('spinbutton', { name: 'Seed' }).inputValue());
+  const rounds = Number(process.env['GRAPH_ROUNDS'] ?? 5);
+  if (!Number.isSafeInteger(rounds) || rounds < 1) throw new Error('GRAPH_ROUNDS must be a positive integer');
+  test.setTimeout(MANY_GRAPHS_TIMEOUT_MS + rounds * RUN_TIMEOUT_MS);
+  for (let press = 0; press < rounds; press++) {
+    const seed = await page.getByRole('spinbutton', { name: 'Seed' }).inputValue();
+    seeds.add(seed);
     const generation = Number(await page.locator('mr-graph-canvas').getAttribute('data-render-generation'));
     await page.getByRole('button', { name: 'Random graph', exact: true }).click();
-    await waitForStableGraph(page, generation);
+    const next = await page.getByRole('spinbutton', { name: 'Seed' }).inputValue();
+    seeds.add(next);
+    await test.step('Large grouped graph, seed ' + next, async () => {
+      await waitForStableGraph(page, generation);
+      await expectWholeGraph(page);
+      await expect(page.locator(NODES)).toHaveCount((await readSummary(page)).steps);
+    });
   }
   expect(seeds.size, 'each press picks a new seed').toBeGreaterThan(1);
 });
@@ -116,6 +131,7 @@ test('a random graph runs to the end, and the failing scenario stops on one fail
   await chooseSize(page, 'Small');
   await page.getByRole('combobox', { name: 'View', exact: true }).selectOption('flat');
   await waitForStableGraph(page);
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await page.getByRole('combobox', { name: 'Update cadence', exact: true }).selectOption({ label: '10 / second' });
   const generation = Number(await page.locator('mr-graph-canvas').getAttribute('data-render-generation'));
 
@@ -130,3 +146,51 @@ test('a random graph runs to the end, and the failing scenario stops on one fail
   await expect(page.locator('.outcome')).toHaveText('Failed', { timeout: RUN_TIMEOUT_MS });
   await expect(page.locator(`${NODES}.failed`)).toHaveCount(1);
 });
+
+/** Inspect the attached screenshots in the HTML report or open the case URL directly. */
+for (const [seed, size, view, direction] of [
+  [4242, 'small', 'grouped', 'LR'],
+  [777, 'medium', 'subflows', 'TD'],
+  [56, 'large', 'flat', 'LR'],
+] as const) {
+  test('generated graph fits and settles ' + [seed, size, view, direction].join(' '), async ({ page }, info) => {
+    test.setTimeout(MANY_GRAPHS_TIMEOUT_MS);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const query = new URLSearchParams({ seed: String(seed), size, view, direction });
+    await page.goto('/workflows/trip?' + query);
+    const generation = await waitForStableGraph(page);
+    await expectWholeGraph(page);
+    const summary = await readSummary(page);
+    const nodes = page.locator(NODES);
+    await expect(nodes).toHaveCount(view === 'subflows' ? summary.groups : summary.steps);
+    if (view !== 'subflows') {
+      await expect(nodes.locator('.mr-node-icon svg')).toHaveCount(summary.steps);
+    }
+    if (seed === 4242) {
+      for (const type of ['SQL', 'Playwright', 'Kafka', 'shell', 'assert']) {
+        await page.getByRole('combobox', { name: 'Scenario', exact: true }).selectOption(type);
+        await page.getByRole('button', { name: 'Jump to result' }).click();
+        await expect(page.locator(NODES + '.failed')).toHaveCount(1);
+        await page.getByRole('region', { name: 'Simulation controls' }).getByRole('button', { name: 'Reset', exact: true }).click();
+        await expect(page.locator(NODES + '.failed')).toHaveCount(0);
+      }
+    }
+    await page.getByRole('button', { name: 'Jump to result' }).click();
+    await expect(page.locator('.outcome')).toHaveText(seed === 4242 ? 'Failed' : 'Complete');
+    expect(await waitForStableGraph(page)).toBe(generation);
+    await expectWholeGraph(page);
+    if (seed === 4242) {
+      await page.locator(NODES + '.failed').click();
+      await expect(page.locator('.details .error')).toHaveText('Assertion mismatch');
+    }
+    // The result banner temporarily covers the top of vertical workflows.
+    // Capture the settled result with the permanent pill and all nodes visible.
+    await expect(page.locator('[data-run-pill]')).toBeVisible();
+    await expect(page.locator('mr-graph-banner .mr-graph-banner')).toHaveCSS('opacity', '0', { timeout: RUN_TIMEOUT_MS });
+    const name = [size, seed, view, direction].join('-');
+    const body = await page.screenshot({ path: 'artifacts/graphs/' + name + '.png', animations: 'disabled' });
+    await info.attach(name, { body, contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+}

@@ -50,7 +50,11 @@
             } @else if (event.kind === 'node-ended') {
               Node <code class="mr-replay-code-inline">{{ event.nodeId }}</code> ended as <span class="mr-replay-event-status" [attr.data-status]="event.status">{{ event.status }}</span>.
             } @else if (event.kind === 'edge-traversed') {
-              Traversed to <code class="mr-replay-code-inline">{{ event.edgeId?.includes(':') ? event.edgeId.split(':')[2] : event.edgeId }}</code>.
+              @if (event.edgeId?.split(':')?.[2]; as destination) {
+                Traversed to <code class="mr-replay-code-inline">{{ destination }}</code>.
+              } @else {
+                Traversed an edge.
+              }
               @if (event.detail) {
                 (<em>{{ event.detail }}</em>)
               }

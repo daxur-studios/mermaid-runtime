@@ -1,8 +1,10 @@
-import type { MermaidAPI } from 'ngx-markdown';
+// Load the schema alone. The full renderer declarations reference optional tooling types.
+import type { MermaidConfig } from 'mermaid/dist/config.type.js';
 
 import { MermaidRuntime } from './task-graph-model';
 
-export type MermaidRuntimeConfig = MermaidAPI.MermaidConfig;
+/** Keep a named boundary so generated Angular input types retain the schema-only import. */
+export interface MermaidRuntimeConfig extends MermaidConfig {}
 
 /**
  * Builds the runtime's default Mermaid render config for a light or dark host theme.
@@ -96,7 +98,9 @@ const NODE_TONE_CSS = Object.entries(NODE_TONE_COLOURS)
  * VALUE: Padding, line height and word breaking are in place while Mermaid
  * measures, so the box fits the text it ends up showing. `overflow-wrap:anywhere`
  * breaks a single long token (a CLI flag, `table.column_name`) at the wrap
- * width instead of widening the node.
+ * width instead of widening the node. Inherit the measured font and Mermaid's
+ * white-space choice explicitly on the paragraph. A host rule scoped to the
+ * visible canvas would otherwise change its layout only after the SVG swap.
  */
 export const NODE_LABEL_CSS = `
 .node .nodeLabel {
@@ -124,6 +128,9 @@ export const NODE_LABEL_CSS = `
 }
 .node .nodeLabel p {
   margin: 0;
+  font: inherit;
+  white-space: inherit;
+  overflow-wrap: anywhere;
   line-height: ${NODE_LABEL_LINE_HEIGHT};
 }
 .node .nodeLabel .mr-node-subtitle {

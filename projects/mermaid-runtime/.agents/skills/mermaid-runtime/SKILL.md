@@ -37,8 +37,8 @@ Peer dependencies (all but `ngx-markdown` are required):
 }
 ```
 
-`ngx-markdown` (`^20.1.0`) is **optional** and only needed if you use `GraphCanvasComponent`
-directly (it renders the Mermaid block via `MarkdownModule`). The host app must apply Angular
+Both viewers render with Mermaid directly. Neither requires `ngx-markdown`.
+Import `MermaidRuntimeConfig` from the package root. The host app must apply Angular
 Material's theme (`@include mat.theme(...)`) so the M3 design tokens the chrome uses exist.
 
 ## 3. Public entry points
@@ -88,6 +88,8 @@ MermaidRuntime.NodeDecoration // { displayTitle?, shape?, icon?, chip?, tone?, b
 MermaidRuntime.NodeKindStyle  // { shape?, icon?, chip?, tone? } — style a whole kind by node.type
 ```
 
+**Node titles.** Aim for about 30–35 English characters including spaces for one or two lines at the default 200 px wrap width. Start with an action and the distinguishing object, e.g. “Verify order status in the cache”. Check the rendered label with its actual font, language and icon. Keep longer names intact and let them wrap. Put extra context in `detail`. Never truncate a title to meet the guideline.
+
 An inline `subgraph` carries its own `nodes`/`transitions` for arbitrary nesting; a
 `subgraphId` is resolved lazily by the host via `[subgraphResolver]`. This is unrelated to
 `NodeGroup` (see Troubleshooting).
@@ -104,7 +106,12 @@ The all-in-one: canvas + optional inspector. Key inputs (all optional except `no
 - `[progressRings]` (`'active'` default), `[childProgressRings]`, `[showTimes]`.
 - `[rootLabel]`, `[showBreadcrumb]`, `[showSubgraphPreview]`, `[showMinimap]`.
 - `[subgraphResolver]`, `[path]`, `[followExecution]`, `[banner]`, `[mermaidConfig]`.
-- `[replayActive]`, `[replayEvent]`, `[farZoomScale]`, `[farLabel]`.
+- `[showSubgraphStack]` (true by default) draws stacked cards for rectangular drillable nodes.
+- `[replayActive]` (false by default), `[replayEvent]`, `[activityPulses]` (true by default), `[farZoomScale]`, `[farLabel]`.
+
+Both viewers fit new structural renders unless following an active step. Manual framing
+survives status ticks. Replay suppresses live pulses and completion notifications.
+Restore live nodes on exit. To mute pulses alone, set `[activityPulses]="false"`.
 
 Outputs: `(nodeSelected)`, `(selectionCleared)`, `(nodeContextMenu)`, `(subgraphEntered)`,
 `(subgraphLeft)`, `(graphPathChange)`, `(runSettled)`.
@@ -227,9 +234,8 @@ onGraphPathChange(path: string[]): void {
 
 ## 6. Troubleshooting
 
-- **Progress trace, minimap dots, or the inspector running row are invisible.** Cause: the
-  required CSS variables are unset — those rules have **no fallback**. Fix: define
-  `--app-color-pass`/`-fail`/`-warn` (+ `-bg`) and `--app-color-running-bg` globally. See Theming below.
+- **Missing progress trace.** Check `progressPercent`, status and `progressRings`. The default hides zero and settled values.
+- **Missing minimap dots or inspector row colours.** Define the global status palette and `--app-color-running-bg` under Theming below.
 - **Nothing renders / it looks unstyled.** Cause: Angular Material's M3 tokens
   (`--mat-sys-*`) are missing. Fix: apply Material's theme in the host (`@include mat.theme(...)`).
 - **Selectors/imports not found.** Fix: selectors are `mr-*`; import everything from the
@@ -247,8 +253,7 @@ onGraphPathChange(path: string[]): void {
 
 ### Theming (required, not optional)
 
-The canvas paints every status colour through CSS custom properties and defines none of its
-own. Set these in the host, globally (example values):
+Define status colours globally so the minimap, nodes and inspector share a palette.
 
 ```scss
 --app-color-pass: #4caf50;    --app-color-pass-bg: rgba(76, 175, 80, 0.15);
@@ -262,15 +267,19 @@ own. Set these in the host, globally (example values):
 
 | Variable (`-bg`/`-text` variants where shown) | Painted on | Fallback if unset |
 | --------------------------------------------- | ---------- | ----------------- |
-| `--app-color-pass` / `-bg`                    | complete node fill + outline, progress trace, minimap dots | built-in on node rules; **none** on the progress trace / minimap |
-| `--app-color-fail` / `-bg`                    | failed node, error progress trace, minimap dots | built-in on node rules; **none** on the progress trace / minimap |
+| `--app-color-pass` / `-bg`                    | completed nodes and minimap dots | required for minimap dots and outlines |
+| `--app-color-fail` / `-bg`                    | failed nodes, error traces and minimap dots | required for minimap dots and outlines, failed trace defaults to `#f44336` |
 | `--app-color-warn` / `-bg`                    | skipped/warn node outline, minimap dots | built-in on node rules; **none** on the minimap |
 | `--app-color-active` / `-bg`                  | running / current-node outline, cards | built-in `#2196f3` |
 | `--app-color-idle` / `-bg` / `-text`          | undone node fill + outline, idle cards | falls back to Material M3 tokens (`--mat-sys-*`) |
 | `--app-color-running-bg`                      | inspector running-row background | **none** |
 
-So: `pass`, `fail`, `warn`, `active` (+ their `-bg`) and `running-bg` have **no fallback on
-the progress trace, minimap dots, or inspector rows** — omit them and those render invisible.
+Visible `progressPercent` stays on the border with a 2 CSS px minimum on screen.
+Pass `activeChildNodeProgresses: [75, 25]` in stable step order for two running children
+(inner then outer ring). After filtering, a lone child uses the border only when overall
+progress is hidden. Set `[childProgressRings]="false"` for overall progress alone. Override `--mr-progress-color` (spring green, `#00ff7f`)
+or `--mr-progress-min-width` on the viewer if needed. Failed traces use `--app-color-fail`.
+
 The chrome also relies on Angular Material's M3 tokens. Optional decorative variables
 (background pattern `--mr-pattern-ink` / `-opacity` / `-size` / `-dot-radius` / `-line-width`,
 group labels `--mr-group-label-*`, cards `--mr-card-*`) all ship with defaults.

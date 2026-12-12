@@ -41,14 +41,14 @@ export const nestedGroups: MermaidRuntime.NodeGroup[] = [
 
 export const replayBaseNodes: MermaidRuntime.Node[] = workflowNodes.map(node => ({ ...node, status: 'undone', progressPercent: null }));
 export const replayEvents: MermaidRuntime.ExecutionEvent[] = [
-  ['node-started', 'brief'], ['node-ended', 'brief', 'complete'], ['edge-traversed'],
-  ['node-started', 'research'], ['node-ended', 'research', 'complete'], ['edge-traversed'],
-  ['node-started', 'plan'], ['node-ended', 'plan', 'complete'], ['edge-traversed'],
-  ['node-started', 'build'], ['node-ended', 'build', 'complete'], ['edge-traversed'],
-  ['node-started', 'review'], ['node-ended', 'review', 'complete'], ['edge-traversed'],
+  ['node-started', 'brief'], ['node-ended', 'brief', 'complete'], ['edge-traversed', null, null, 'transition:brief:research'],
+  ['node-started', 'research'], ['node-ended', 'research', 'complete'], ['edge-traversed', null, null, 'transition:research:plan'],
+  ['node-started', 'plan'], ['node-ended', 'plan', 'complete'], ['edge-traversed', null, null, 'transition:plan:build:approved'],
+  ['node-started', 'build'], ['node-ended', 'build', 'complete'], ['edge-traversed', null, null, 'transition:build:review'],
+  ['node-started', 'review'], ['node-ended', 'review', 'complete'], ['edge-traversed', null, null, 'transition:review:ship:passes'],
   ['node-started', 'ship'], ['node-ended', 'ship', 'complete'],
-].map(([kind, nodeId, status], index) => ({
+].map(([kind, nodeId, status, edgeId], index) => ({
   seq: index + 1, at: new Date(Date.UTC(2026, 6, 13, 10, 0, index * 5)).toISOString(),
-  kind: kind as MermaidRuntime.ExecutionEventKind, nodeId: nodeId ?? null,
+  kind: kind as MermaidRuntime.ExecutionEventKind, nodeId: nodeId ?? null, edgeId: edgeId ?? null,
   status: status as MermaidRuntime.NodeStatus | undefined,
 }));

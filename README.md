@@ -14,10 +14,27 @@ which links the [agent](docs/agent-standards.md) and [Angular](docs/angular-stan
 Edit `AGENTS.md` or `.claude/agents/*.md` only, then run `npm run sync:agent-instructions`;
 CI fails if the generated copies are stale.
 
-Run `npm run demo` to try the synthetic [Work E2E](http://localhost:4200/work-e2e)
-and [Large-flow lab](http://localhost:4200/large-flow) pages. Compare grouped steps,
-compact subflows, right-click details, and live updates with 24–240 steps.
-See the [walkthrough](docs/runbook/04_work-style-demos.md) for scope and limitations.
+Start with the [runner review](docs/engineering-records/019_runner-review.md)
+for known issues and [plan 019](docs/plans/019_runner-review.md) for proposed changes.
+
+Run `npm run demo` and open [Trip E2E](http://localhost:4200/workflows/trip).
+Choose **SQL timeout**, run the simulation and double-click **Parallel synchronization**
+to see the successful message wait alongside the failed database poll. Select the poll
+to inspect the reason. The headed checkbox records a simulated setting. It never launches
+a browser. Use the [Scale lab](http://localhost:4200/workflows/scale) to compare layouts
+with up to 240 steps.
+
+### Reproduce a generated workflow
+
+Click **Random graph** on Trip E2E. Pick a size and compact, grouped or flat view.
+Choose a failure for a tool present in that graph, then **Run simulation** or **Jump to result**.
+Open the red group and select the red step to see the cause. **Options** holds
+layout, speed, pulses, long labels, command lines, icons, timing, the minimap and the inspector.
+Scale lab starts with the same options expanded.
+
+Copy the address to share the seed, size, view, direction and scenario.
+[Try seed 4242 with a missing Playwright locator](http://localhost:4200/workflows/trip?seed=4242&size=small&view=subflows&direction=LR&scenario=Playwright).
+Links open at the beginning of the simulation. Zoom, drill-down, timing and advanced styling are local.
 
 ## Packages
 
@@ -44,16 +61,19 @@ Peer dependencies you need in your project:
 }
 ```
 
-`ngx-markdown` is optional — only required if you use `GraphCanvasComponent` directly (it renders the Mermaid block via `MarkdownModule`).
+The canvas renders directly through Mermaid. The source build exports
+`MermaidRuntimeConfig` from Mermaid's configuration schema. Both viewers
+work without `ngx-markdown` or `MarkdownModule`. The earlier 0.1.0 release
+references the optional Markdown peer in its declarations.
 
 ## Theming
 
-The canvas paints status colours, outlines, and progress traces through CSS custom properties — it defines no colours of its own. Your host app must set:
+Set these host status colours for node outlines, minimap dots and inspector rows.
 
 | Variable (+ `-bg` variant) | Used for | Fallback if unset |
 |---|---|---|
-| `--app-color-pass` | complete/success outline, progress trace, minimap dot | **none on some rules** — the progress trace and minimap render invisible without it |
-| `--app-color-fail` | failed outline, progress trace on error | **none on some rules** — same as above |
+| `--app-color-pass` | complete/success outline, minimap dot | required for both |
+| `--app-color-fail` | failed outline, minimap dot, failed progress trace | required for outlines and dots, `#f44336` for the trace |
 | `--app-color-warn` | warn/skipped outline | node fill/background rules fall back to a built-in colour; a few stroke rules don't |
 | `--app-color-active` | running/current-node outline | yes, built-in default |
 
@@ -251,6 +271,30 @@ Content-agnostic pan/zoom camera. Not Mermaid-specific — use it to wrap any SV
 
 `[direction]` (`'TD' | 'LR'`, two-way via `model()`) sets flow direction; `[backgroundEffect]` (`'dots'` default, `'grid' | 'grid-dots' | 'none' | 'custom'`) controls the viewport background. Built-in patterns adapt to zoom: dot or line spacing never drops below 12 px on screen (zoomed out, it switches to every 4th point, with every 4th point slightly brighter), so the canvas never floods. Style it with `--mr-pattern-ink`, `--mr-pattern-opacity`, `--mr-pattern-size` (world px, default 24), `--mr-pattern-dot-radius` and `--mr-pattern-line-width` on `mr-task-graph`; the older `--app-*graph-grid-*` tokens still apply when those are unset; `[mermaidConfig]` lets advanced hosts override the whole Mermaid render config instead of just `[mermaidTheme]`.
 
+**Camera behaviour in this source build.** The canvas fits each new structural SVG
+after it swaps into view, including replacement flows, direction changes and
+subgraph returns. A fitted overview adapts to viewport size changes. A manual
+pan or zoom stays put during status updates. Active follow frames the running
+step and its neighbours. Hosts can remove extra Fit calls on `renderSettled`.
+For a very long flow, Fit can go below 10% zoom.
+
+**Remember a view per subgraph.** Set `[viewKey]="run.id"` on either
+`mr-task-graph` or `mr-graph-canvas`. Keep this string stable across ticks and
+navigation. A different key clears the previous run, even when both runs have
+identical steps. The default `null` disables memory. The viewer stores up to
+32 manually framed paths in memory until destroyed. An unseen level, changed
+Mermaid definition or lost view fits again. Follow takes priority while active.
+
+For a portable bookmark, read `canvas.readView()` before leaving. A manual
+`MermaidRuntime.GraphView` holds `centerX` and `centerY` as fractions of the
+scene and an absolute `scale`. A fitted, lost or actively followed view returns
+`null`. Store the graph version, layout and path alongside it in the host.
+After loading that same layout, apply `canvas.restoreView(view)` once when
+`renderSettled` reports the matching path. It clamps zoom and returns false
+for a lost or invalid position, during a swap or while following an active step.
+The wrapper exposes its inner viewer via `canvas()`. No URL or storage writes
+are performed by the library.
+
 ### `TaskGraphReplayComponent` — execution timeline playback
 
 Scrubs/plays through a recorded `MermaidRuntime.ExecutionEvent[]` history and reconstructs node status/progress at each point in time, so a finished run can be replayed without re-executing it:
@@ -264,7 +308,11 @@ Scrubs/plays through a recorded `MermaidRuntime.ExecutionEvent[]` history and re
 />
 ```
 
-`(stateChange)` emits `{ nodes, currentNodeId, currentEvent, isReplaying }` — feed `nodes`/`currentNodeId` straight into `<mr-task-graph>`'s `[nodes]`/`[currentNodeId]` to drive the same visuals a live run would.
+Bind the emitted `nodes`, `currentNodeId`, `currentEvent` and `isReplaying` to
+`[nodes]`, `[currentNodeId]`, `[replayEvent]` and `[replayActive]` respectively.
+Both viewers default to live mode. Replay mutes live pulses, result banners,
+pills and `runSettled` notifications. Restore live data when leaving replay.
+To mute pulses alone during a real run, set `[activityPulses]="false"` (default true).
 
 ### `GraphCardComponent` & `GraphCardListComponent` — run lists & boards
 
@@ -362,16 +410,75 @@ const decorations: Record<string, MermaidRuntime.NodeDecoration> = {
 };
 ```
 
+**Node titles.** Aim for about 30–35 English characters including spaces for one or two lines at the default 200 px wrap width. Start with an action and the distinguishing object, e.g. “Verify order status in the cache”. Check the rendered label with its actual font, language and icon. Keep longer names intact and let them wrap. Put extra context in `detail`. Never truncate a title to meet the guideline.
+
+**Long titles.** Try `/workflows/trip?titles=wrap` and switch **Title style**.
+Compare the standard 200 px wrap width, a 320 px `flowchart.wrappingWidth`,
+and a short action via `decorations[id].displayTitle`. The original `node.title`
+stays available in details. Keep distinguishing words such as the target table
+in short actions. The demo keeps text visible at far zoom during this comparison.
+Label paragraphs now inherit the measured font and wrapping mode to prevent
+host paragraph styles from causing overflow after rendering. For intentional
+changes use `mermaidConfig.themeCSS` so Mermaid measures them too.
+
+**Activity previews.** In Trip, choose **Preview browser step** and advance
+three ticks. The projected details panel uses synthetic data. The browser card
+disappears when that action ends. With **Headed Playwright** enabled it also
+appears during simulation. Parallel SQL and Kafka waits each get a row. A real
+host owns browser capture, redaction, correlation with the active attempt and
+cleanup. The viewer never starts a browser or connects to a service.
+
 ### Built-in node overlays
 
 These paint automatically from data you already pass — no extra inputs — but need the [Theming](#theming) CSS variables to show up in the right colour:
 
 - **Selected ring** — around whichever node `[selectedNodeId]` (or a user click) points to.
 - **Current ring** — a separate ring around `[currentNodeId]`, the live execution focus. Both rings use the same offset today, so a node that's simultaneously selected *and* current shows overlapping rather than nested rings.
-- **Progress trace** — draws along the node's border as `progressPercent` rises, with a small `NN%` badge on the node's bottom-right border. Coloured `--app-color-pass` (green) by default, `--app-color-fail` (red) for a `'failed'` node. Each entry of `activeChildNodeProgresses` (e.g. the running steps inside a subflow) adds a fainter ring further out.
+- **Progress trace** — visible overall progress stays on the node border even when child steps start or finish. It matches the border width with a **2 CSS px minimum** on screen. Child rings are now 2.5 scene pixels wide at 70% opacity. The inspector uses the same child opacity for its bars. Its copy and drill-down icons are self-contained SVGs. When only one child is visible and overall progress is hidden, that child uses the border at full opacity. The percentage badge remains on the bottom right.
+  - The trace, badge outline and inspector progress bar now use spring green (`#00ff7f`). Set `--mr-progress-color: var(--app-color-pass)` to reuse the previous palette or choose a darker colour on light backgrounds. Set `--mr-progress-min-width` to a CSS length to tune the border trace. Failed traces and their badge outlines use `--app-color-fail` (fallback `#f44336`).
   - By default rings show only on nodes that haven't finished (not `complete`, `failed` or `skipped`) and are above 0%. `[progressRings]="'always'"` draws every node with a progress value; `[childProgressRings]="false"` keeps only the overall ring.
   - Tokens: `--mr-progress-child-ring-opacity`, `--mr-progress-badge-fill`, `--mr-progress-badge-stroke`, `--mr-progress-badge-text`, `--mr-progress-badge-font-size`.
 - **Subgraph corner badge** — a drillable node (resolved subgraph) gets a solid accent border plus a small "+" badge in its top-right corner, instead of a dashed outline.
+
+Try **Subgraphs & groups → Child progress** at `/graph-interactions/subgraphs?scenario=progress`.
+Compare the **Style** presets, then choose **Last step** and **Finished** to see the full success colour return.
+Append `&style=front` for a darker front while child layers run. Other choices are `dim` (default),
+`original`, `fill`, `pulse` and `gold`.
+The optional pulse changes child ring brightness only and respects reduced motion.
+
+To distinguish progress from completed layers, set these CSS variables on the viewer or an ancestor.
+
+```css
+mr-task-graph {
+  --mr-progress-color: springgreen;
+  --mr-progress-child-ring-opacity: 0.7;
+  --mr-stack-progress-opacity: 0.32;
+}
+```
+
+**Changed default.** While a running node has a visible progress ring, completed layers behind
+it now use 32% opacity. Set `--mr-stack-progress-opacity: 1` for the previous full intensity.
+Use `--mr-stack-progress-fill` and `--mr-stack-progress-stroke` to change the colours.
+Failed layers and the finished stack keep their normal status colours.
+
+**Optional front treatment.** The labelled front represents the whole subgraph. Each step has
+a layer behind it. Set `--mr-stack-secondary-opacity: 0.32` (default 1) to dim the running
+front shape only while a child layer is running. Each child keeps its highlight for its
+entire turn, including the last one. The front returns to full intensity when no child
+layer is running. Labels and progress rings
+stay legible. Both opacity settings accept 0–1 and assume the standard status classes.
+
+Double-click **Sync order** to see the same percentages inside. In Trip and Random graph,
+the compact view also reports running children. Supply these fields on the parent node
+in stable step order. The viewer draws the supplied values from the inside out.
+
+```ts
+const sync: MermaidRuntime.Node = {
+  id: 'sync', title: 'Sync order', status: 'running',
+  progressPercent: 50,                 // two of four steps complete
+  activeChildNodeProgresses: [75, 25], // SQL on the inner ring, Kafka on the outer
+};
+```
 
 ## Subgraph drill-down
 
@@ -417,6 +524,15 @@ When no loader is provided, the inspector hides the ref preview section graceful
 
 ## Building the library
 
+The private [local capture archive](docs/local-packages.md) is optional for
+building and testing. For narrated videos, restore the exact archive in
+`ignore/packages/` before workspace installation. Capture also uses Chromium,
+ffmpeg, ffprobe and local Kokoro speech through the configured CLI.
+Run `npm run capture:check`, then `npm run capture:walkthrough`,
+`npm run capture:random` or `npm run capture:titles`. Each run creates an isolated folder under
+`ignore/stop-motion-runs/` with the MP4, contact sheet and transcript. Local review
+exports can be kept in `artifacts/videos/`.
+
 ```bash
 cd /path/to/mermaid-runtime
 npm install
@@ -427,12 +543,18 @@ Output lands in `dist/mermaid-runtime/`.
 
 ## Testing rendering and layout
 
-The workspace uses two complementary suites:
+The workspace has separate library, demo and browser checks.
 
 - `npm run test:unit` runs the Angular/Karma component and render-stability tests.
-- `npm run test:e2e` starts the demo app and runs Playwright against the deterministic
-  `/testing/layout-regression` route.
-- `npm run test:regression` runs both suites.
+- `npm run test:demo` runs demo unit tests.
+- `npm run check:consumer` after a build compiles both viewer types with the optional peer hidden.
+- `npm run test:e2e` starts the demo app and runs Playwright against the demo pages
+  and the deterministic `/testing/layout-regression` route.
+- `npm run test:regression` runs both unit targets and Playwright.
+- `npm run test:e2e -- random-graph.spec.ts` runs fixed and fresh generated cases.
+  Set `GRAPH_ROUNDS` to increase the five fresh large graphs in the loop.
+  Use `npx --no-install playwright show-report` for the seeded screenshot attachments.
+  Bounds, node counts, icons and outcomes are asserted independently of the images.
 
 Install Playwright's Chromium build once after `npm install`:
 

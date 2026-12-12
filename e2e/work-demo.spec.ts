@@ -51,6 +51,7 @@ test('timeout stops the simulation and reset unlocks captured configuration', as
   await page.goto('/work-e2e');
   await waitForStableGraph(page);
   await page.getByRole('combobox', { name: 'Scenario', exact: true }).selectOption({ label: 'SQL timeout' });
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await page.getByRole('combobox', { name: 'Update cadence', exact: true }).selectOption({ label: '10 / second' });
   await page.getByRole('button', { name: 'Run simulation' }).click();
   await expect(page.getByRole('combobox', { name: 'Environment', exact: true })).toBeDisabled();
@@ -61,4 +62,34 @@ test('timeout stops the simulation and reset unlocks captured configuration', as
   await page.getByRole('region', { name: 'Simulation controls' }).getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Environment', exact: true })).toBeEnabled();
   await expect(page.locator('pre')).not.toContainText('tripNumber');
+});
+
+test('a synthetic browser frame ends with the action and parallel waits appear together', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/workflows/trip');
+  const generation = await waitForStableGraph(page);
+  const frame = page.getByRole('region', { name: 'Playwright activity' });
+  await expect(frame).toHaveCount(0);
+  await page.getByRole('button', { name: 'Preview browser step' }).click();
+  await expect(frame).toContainText('Check legacy UI');
+  await expect(frame.locator('.activity-bar')).toBeInViewport();
+  await expect.poll(() => page.locator('.details').evaluate(panel => panel.scrollTop)).toBe(0);
+  await expect(frame).toContainText('Simulated');
+  await expect(frame).toContainText('North depot');
+  const advance = page.getByRole('button', { name: 'Advance tick' });
+  await advance.click();
+  await expect(frame.locator('.highlight')).toHaveCount(1);
+  await advance.click();
+  await advance.click();
+  await expect(frame).toHaveCount(0);
+  // From tick 4 to 16.25, where both waits are active. Advance the fixture
+  // synchronously so the check never races a short wall-clock overlap.
+  await advance.evaluate(button => {
+    for (let tick = 4; tick < 16.25; tick += 0.25) (button as HTMLButtonElement).click();
+  });
+  await expect(page.getByRole('region', { name: 'SQL activity' })).toContainText('retry every 5 s');
+  await expect(page.getByRole('region', { name: 'Kafka activity' })).toContainText('matching message');
+  await page.getByRole('region', { name: 'Simulation controls' }).getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(page.locator('.activity')).toHaveCount(0);
+  expect(await waitForStableGraph(page)).toBe(generation);
 });

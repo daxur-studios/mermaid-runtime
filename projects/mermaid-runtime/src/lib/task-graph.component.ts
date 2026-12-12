@@ -109,6 +109,9 @@ export class TaskGraphComponent {
    */
   readonly replayActive = input<boolean>(false);
 
+  /** Live activity pulses are on by default. Set false to mute them without suppressing runSettled. */
+  readonly activityPulses = input(true);
+
   /**
    * Current timeline event to animate during replay.
    *
@@ -226,6 +229,9 @@ export class TaskGraphComponent {
    * history seam a host drives from its router for browser back/forward.
    */
   readonly path = input<readonly string[]>([]);
+
+  /** Opt into per-path pan and zoom memory. Null (default) fits on navigation. Change key for a fresh run. */
+  readonly viewKey = input<string | null>(null);
 
   /**
    * When true, the camera keeps the running ("green") nodes framed as the run

@@ -22,6 +22,10 @@ export const SEND_ICON = strokeIcon('<path d="M10 14L21 3M21 3l-6.5 18-4-8-8-4z"
  * say which tool, the tone colours the chip and icon.
  */
 export const DEMO_NODE_KINDS: Record<string, MermaidRuntime.NodeKindStyle> = {
+  Playwright: { icon: strokeIcon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h1m2 0h1"/>'), chip: 'browser', tone: 'accent' },
+  shell: { icon: strokeIcon('<path d="m4 6 6 6-6 6m9 0h7"/>'), chip: 'CLI', tone: 'amber' },
+  HTTP: { icon: strokeIcon('<path d="M3 8h17l-4-4m5 12H4l4 4"/>'), tone: 'accent' },
+  context: { icon: strokeIcon('<path d="M9 3H6v7l-3 2 3 2v7h3m6-18h3v7l3 2-3 2v7h-3"/>'), tone: 'violet' },
   assert: { shape: 'hexagon', icon: CHECK_ICON, tone: 'green' },
   SQL: { shape: 'rounded', icon: DATABASE_ICON, chip: 'psql', tone: 'accent' },
   Kafka: { shape: 'parallelogram', icon: SEND_ICON, chip: 'kafka', tone: 'violet' },

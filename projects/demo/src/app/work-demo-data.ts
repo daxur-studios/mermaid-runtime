@@ -108,6 +108,8 @@ export function buildSubflowNode(id: string, title: string, detail: string, chil
     ? { startedAt: startedAts[0], ...(status === 'complete' || status === 'failed' ? { endedAt: endedAts[endedAts.length - 1], durationMs: Date.parse(endedAts[endedAts.length - 1]) - Date.parse(startedAts[0]) } : {}) }
     : {};
   return { ...spanTiming, id, title, type: 'subflow', status, detail, subgraphLabel: title, subgraph: { nodes: children, transitions: childEdges },
+    activeChildNodeProgresses: children.flatMap(child =>
+      child.status === 'running' && child.progressPercent != null ? [child.progressPercent] : []),
     progressPercent: Math.round(children.filter(n => n.status === 'complete' || n.status === 'skipped').length / children.length * 100),
   };
 }

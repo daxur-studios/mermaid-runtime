@@ -12,13 +12,17 @@
     "demo": "ng serve demo",
     "demo:build": "ng build demo",
     "capture:check": "npx --no-install stop-motion-ui doctor --json",
-    "capture:walkthrough": "npx --no-install stop-motion-ui run demos/mermaid-runtime.demo.mjs --out ignore/stop-motion-runs --json",
+    "capture:walkthrough": "npx --no-install stop-motion-ui run demos/mermaid-runtime.demo.mjs --out ignore/stop-motion-runs/trip --json",
+    "capture:titles": "npx --no-install stop-motion-ui run demos/node-titles.demo.mjs --out ignore/stop-motion-runs/titles --json",
+    "capture:random": "npx --no-install stop-motion-ui run demos/random-workflow.demo.mjs --out ignore/stop-motion-runs/random --json",
+    "check:consumer": "node scripts/check-consumer.mjs",
     "test:unit": "ng test mermaid-runtime --watch=false --browsers=ChromeHeadless",
+    "test:demo": "ng test demo --watch=false --browsers=ChromeHeadless",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:update": "playwright test --update-snapshots",
-    "test:regression": "npm run test:unit && npm run test:e2e",
+    "test:regression": "npm run test:unit && npm run test:demo && npm run test:e2e",
     "sync:agent-instructions": "node scripts/sync-agent-instructions.mjs",
     "check:agent-instructions": "node scripts/sync-agent-instructions.mjs --check"
   },
@@ -44,7 +48,6 @@
     "@angular/build": "^20.3.4",
     "@angular/cli": "^20.3.4",
     "@angular/compiler-cli": "^20.3.0",
-    "@daxur-studios/stop-motion-ui": "file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz",
     "@playwright/test": "^1.61.1",
     "@types/jasmine": "^6.0.0",
     "jasmine-core": "^6.3.0",
@@ -55,5 +58,8 @@
     "karma-jasmine-html-reporter": "^2.2.0",
     "ng-packagr": "^20.3.0",
     "typescript": "~5.9.2"
+  },
+  "optionalDependencies": {
+    "@daxur-studios/stop-motion-ui": "file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz"
   }
 }

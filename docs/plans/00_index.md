@@ -1,6 +1,8 @@
 # Plans
 
-Updated: 2026-11-05. Status: Draft roadmap, open to discussion.
+Updated: 2026-12-12. Status: Draft roadmap, open to discussion.
+
+Start with [plan 019](019_runner-review.md) and the [runner review](../engineering-records/019_runner-review.md) for current findings, priorities and test results. [Long title options](019_runner-review.md#5-long-node-titles) record the choice to wrap full titles without truncation. See also the [generated plan index](index.md).
 
 Source: [Runbook index](../runbook/00_index.md), [user context](../runbook/01_context-and-use-cases.md), [code baseline](../runbook/02_repository-baseline.md), [proposed direction](../runbook/03_direction-and-open-questions.md).
 
@@ -10,7 +12,7 @@ Source: [Runbook index](../runbook/00_index.md), [user context](../runbook/01_co
 | 2 | [Interactive E2E slice](01_interactive-e2e-slice.md) | Draft | A small representative run can be configured and inspected with stable, usable Angular node controls |
 | 3 | [Activity and system views](02_activity-and-system-views.md) | Draft | Correlated observations drive understandable activity and a feature-scoped system view |
 
-The immediate priority is the realistic demo requested in the [follow-up discussion](../runbook/04_work-style-demos.md). The user's hands-on feedback will determine whether inline controls, grouping/layout, navigation, or performance should come next. Document numbers stay stable; table order expresses priority.
+The [work-style demo](../runbook/04_work-style-demos.md) is available. The latest proposal puts runner correctness and camera behaviour ahead of further demo work. The sequence below records the original roadmap.
 
 ## Sequencing
 
@@ -48,10 +50,11 @@ These explore alternatives for a design question (3–4 options, a recommendatio
 | [10 Canvas theme and background](10_canvas-theme-and-background-options.md) | Fix CSS layers + token presets vs SVG pattern layer with adaptive detail vs canvas/WebGL vs whole-look presets | B + D picked; neon dropped; hex/triangles parked; default look done (dots, midnight, adaptive levels); presets next |
 | [11 Node progress and overlay fixes](11_node-progress-and-overlay-fixes.md) | Work list (ring visibility, tooltip, roll-up helper, constants) plus label placement inside vs on-ring vs hover-only vs below | In progress: rings, badge, tooltip, constants done; roll-up helper and preview progress next |
 | [12 Node kinds](12_node-kind-registry-options.md) | Host-side chip and tone vs registry keyed on `node.type` vs registry plus resolver vs classes only, for shape, chip and tone per kind | In progress: B picked, stacked outline dropped; icon, chip, registry and tone built. Cylinder and pre-made kinds next |
+| [13 Run banner, timing and far zoom](13_run-banner-timing-and-far-zoom-options.md) | How to show results, elapsed times and distant steps | Built, see [runbook 08](../runbook/08_outstanding-requests.md) |
 | [14 Estate map](14_estate-map-options.md) | Feature launchpad vs sync-link map vs estate explorer vs agent-first graph with thin UI, for a ~500-repo Kafka estate | Waiting for the user's pick; recommendation A on D's graph JSON with B's sync-link edges |
 | [15 Ideal estate model](15_ideal-estate-model.md) | Target data contract (components, links, features, health, environments) and an adoption ladder to compare real data against | Proposed; PoC built in the demo ([runbook 10](../runbook/10_estate-map-poc.md)); user checking it against work data |
 | [16 Graph card and list component](16_graph-card-options.md) | Integrated card + list wrapper vs compound primitives vs data-driven list vs card only | Built: Option A with mini flowchart header and slots; unit 134/134, demo /cards |
 | [17 Demo consolidation](17_demo-consolidation-options.md) | Group existing routes vs curate four areas vs one explorer | Done: Option B implemented and verified |
-| [18 Subgraph stacked cards](18_subgraph-stacked-cards-options.md) | Neutral SVG stack vs status-tinted SVG stack vs layout-reserved stack vs fixed 2-card silhouette | Ready: 3D perspective layout-reserved stack, empty status-styled behind-cards propagating back-to-front |
+| [18 Subgraph stacked cards](18_subgraph-stacked-cards-options.md) | Neutral SVG stack vs status-tinted SVG stack vs layout-reserved stack vs fixed 2-card silhouette | Done, enabled by default per [runbook 13](../runbook/13_subgraph-stacked-cards.md) |
 
 

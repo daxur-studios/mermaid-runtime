@@ -19,6 +19,7 @@ async function startRun(page: Page, scenario?: string): Promise<void> {
   await page.goto('/work-e2e');
   await waitForStableGraph(page);
   if (scenario) await page.getByRole('combobox', { name: 'Scenario', exact: true }).selectOption({ label: scenario });
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await page.getByRole('combobox', { name: 'Update cadence', exact: true }).selectOption({ label: '10 / second' });
   await expect(page.locator(BANNER), 'no banner before the run').toHaveCount(0);
   await expect(page.locator('[data-run-pill]'), 'no pill before the run').toHaveCount(0);

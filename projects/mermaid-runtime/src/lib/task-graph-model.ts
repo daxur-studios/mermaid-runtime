@@ -16,6 +16,13 @@
  * See `docs/draft/033_task-graph-library-extraction.md` for the extraction plan.
  */
 export namespace MermaidRuntime {
+  /** Viewport centre as fractions of the graph dimensions, plus absolute zoom. */
+  export interface GraphView {
+    centerX: number;
+    centerY: number;
+    scale: number;
+  }
+
   /**
    * Host theme family used to choose Mermaid's built-in render theme.
    *

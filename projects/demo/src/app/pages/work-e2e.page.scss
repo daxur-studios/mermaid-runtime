@@ -1,9 +1,15 @@
-:host { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100%; min-height: 0; min-width: 0; }
+:host { display: grid; grid-template-rows: auto auto auto minmax(18rem, 1fr) auto; height: 100%; min-height: 0; min-width: 0; overflow: auto; }
 .heading { display: flex; align-items: center; gap: .8rem; }
 .heading h1 { margin: 0; }
 .tag { color: #c4b5fd; background: #30274c; padding: .2rem .5rem; border-radius: 1rem; font-size: .7rem; }
 .toolbar, .runbar { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: .65rem 1.5rem; border-bottom: 1px solid var(--line); }
 .toolbar { background: #101729; }
+.options:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: .9rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+button.shuffle, button[aria-expanded=true] { background: #262755; color: #d8d9ff; border-color: #6768be; }
+button:enabled:hover { border-color: #a5b4fc; }
+.toolbar select { max-width: 13rem; font-size: .82rem; }
+.toolbar label:not(.check) { flex-direction: row; align-items: center; }
+
 label { display: flex; gap: .3rem; flex-direction: column; color: #b5c0d3; font-size: .75rem; }
 label.check { flex-direction: row; align-items: center; gap: .3rem; }
 button, select, input[type=text], input[type=number] { background: #1b2540; color: #e2e8f0; border: 1px solid #415171; border-radius: .4rem; padding: .4rem .55rem; }
@@ -24,7 +30,7 @@ mr-graph-canvas { display: block; width: 100%; height: 100%; border: 1px solid v
 .details h2 { font-size: 1.05rem; margin: .5rem 0; }.details h3 { font-size: .85rem; }
 .details p { color: #b5c0d3; font-size: .8rem; line-height: 1.6; }.details label { margin-bottom: .8rem; }
 .eyebrow { color: #a5b4fc; font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; }
-.node-id { display: block; margin-top: .8rem; overflow-wrap: anywhere; }.progress-label { margin-top: .8rem; }progress { width: 100%; accent-color: #a5b4fc; }
+.node-id { display: block; margin-top: .8rem; overflow-wrap: anywhere; }.progress-label { margin-top: .8rem; }progress { width: 100%; accent-color: var(--mr-progress-color, springgreen); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 1.25rem 0; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .7rem; line-height: 1.7; color: #c1cee3; }
 .details .error { color: #fda4af; }.hint { border-left: 2px solid #5752c6; padding-left: .6rem; }
@@ -32,3 +38,29 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .7rem; line-hei
 .context-actions strong { font-size: .8rem; }.context-actions button { text-align: left; }
 footer { padding: .45rem 1.5rem; font-size: .7rem; color: #8f9db6; }
 @media (max-width: 800px) { .legend { display: none; }.toolbar, .runbar { gap: .4rem; padding: .45rem .75rem; }.graph-shell { padding: .5rem; } }
+
+@media (max-width: 900px) {
+  :host { grid-template-rows: auto auto auto minmax(23rem, 1fr) auto; }
+  .details { border-left: 0; border-top: 1px solid var(--line); padding: .75rem; }
+  .page-copy { padding: .6rem .75rem; }
+  .page-copy p, .legend, footer { display: none; }
+  .heading h1 { font-size: 1rem; }
+  .toolbar, .runbar { gap: .35rem .5rem; padding: .4rem .6rem; }
+  .toolbar label:not(.check) { flex-direction: column; align-items: start; }
+  .toolbar select, .toolbar button, .runbar button { font-size: .75rem; padding: .35rem; }
+  .graph-shell { padding: .35rem; }
+}
+
+.details h2, .context-actions strong, .activity { overflow-wrap: anywhere; }
+.preview-note { display: block; margin-top: .5rem; }
+.activity { margin-bottom: 1rem; padding: .8rem; background: #192640; border: 1px solid #394e77; border-radius: .65rem; }
+.activity-bar, .browser-tab { display: flex; align-items: center; gap: .65rem; font-size: .78rem; }
+.activity-bar { justify-content: space-between; color: #a8caff; }
+.activity h3, .activity p { margin: .45rem 0; }
+.browser-frame { margin-top: .7rem; border-radius: .4rem; overflow: hidden; }
+.browser-tab { background: #d6def2; color: #273554; padding: .35rem .6rem; }
+.browser-tab span { color: #7485a8; font-size: .6rem; }
+.browser-page { padding: .75rem; color: #172442; font-size: .78rem; background: #f3f6ff; }
+.browser-field { padding: .35rem; background: white; border: 1px solid #ccd5eb; border-radius: .25rem; margin: .4rem 0; }
+.browser-action { display: inline-block; padding: .35rem .6rem; color: white; background: #4945af; border-radius: .25rem; }
+.browser-action.highlight { outline: 2px solid #4945af; outline-offset: 2px; }

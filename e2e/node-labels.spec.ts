@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { waitForStableGraph } from './fixtures/layout-probe';
 
 /**
@@ -74,4 +74,70 @@ test('command lines show under the title as typed, with quotes, angle brackets a
     expect(below, `"${title}": command is part of its label`).toBe(true);
   }
   expect(commands.find((entry) => entry.title === 'Assert trip mapping')?.command).toBe('tripcli assert assert-trip-mapping --expect "<public_guid>" --depot {{depotId}}');
+});
+
+test('compare full, wide and short titles with icons and keep the original in details', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1600, height: 960 });
+  await page.goto('/workflows/trip?titles=wrap');
+  let generation = await waitForStableGraph(page);
+  const nodes = page.locator('.graph-canvas__mermaid g.node');
+  await expect(nodes).toHaveCount(4);
+  const sql = nodes.filter({ hasText: 'Check required tables' });
+  const label = sql.locator('.nodeLabel');
+  const shape = sql.locator('rect.label-container');
+  const size = () => shape.evaluate(rect => {
+    const { width, height } = (rect as SVGRectElement).getBBox();
+    return { width, height };
+  });
+  const full = await size();
+  const modes = page.getByLabel('Title style');
+  for (const style of ['wrap', 'wide', 'short']) {
+    if (style !== 'wrap') {
+      await modes.selectOption(style);
+      generation = await waitForStableGraph(page, generation);
+    }
+    await expect(sql.locator('.mr-node-icon svg')).toHaveCount(1);
+    if (style === 'wide') expect((await size()).width).toBeGreaterThan(full.width);
+    if (style === 'short') {
+      expect((await size()).height).toBeLessThan(full.height);
+      await expect(label).not.toContainText('public_guid_mapping');
+    } else {
+      await expect(label).toContainText('public_guid_mapping');
+    }
+    await sql.click();
+    await expect(page.locator('.details h2')).toContainText('public_guid_mapping');
+    await expectTitlesInsideNodes(page);
+    await info.attach('titles-' + style, { body: await page.locator('mr-graph-canvas').screenshot(), contentType: 'image/png' });
+  }
+});
+
+/** Check natural scene units so a distant zoom cannot conceal text outside the shape. */
+async function expectTitlesInsideNodes(page: Page) {
+  const nodes = page.locator('.graph-canvas__mermaid g.node');
+  await expect(nodes).toHaveCount(4);
+  const geometry = await nodes.evaluateAll(items => items.map(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node.querySelector('.nodeLabel')!);
+    const text = range.getBoundingClientRect();
+    const box = node.querySelector('.label-container')!.getBoundingClientRect();
+    const scale = (node as SVGGElement).getScreenCTM()!.a;
+    return Math.max(box.left - text.left, text.right - box.right, box.top - text.top, text.bottom - box.bottom) / scale;
+  }));
+  expect(Math.max(...geometry)).toBeLessThanOrEqual(MAX_LABEL_SPILL_PX);
+}
+
+test('host paragraph overrides cannot widen or overflow measured node titles', async ({ page }) => {
+  await page.goto('/workflows/trip?titles=wrap');
+  let generation = await waitForStableGraph(page);
+  await page.getByLabel('Command lines').check();
+  generation = await waitForStableGraph(page, generation);
+  const node = page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Check required tables' });
+  await expect(node.locator('.mr-node-subtitle')).toContainText('tripcli');
+  await expect(node.locator('.mr-node-icon svg')).toHaveCount(1);
+  for (const rule of ['white-space: nowrap', 'font: 19px monospace']) {
+    const host = await page.addStyleTag({ content: '.graph-canvas__mermaid p { ' + rule + ' }' });
+    await expectTitlesInsideNodes(page);
+    await host.evaluate(style => style.remove());
+  }
+  expect(await waitForStableGraph(page)).toBe(generation);
 });

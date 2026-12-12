@@ -1,4 +1,5 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -11,6 +12,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { MermaidRuntime } from '../task-graph-model';
+import { isGraphOutOfView } from './camera-visibility.utils';
 
 /**
  * Camera transform state shared with consumers.
@@ -112,7 +115,7 @@ function isTextSelectionTarget(target: Element): boolean {
   host: { class: 'mr-graph-camera' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class GraphCameraComponent {
+export class GraphCameraComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
 
   /**
@@ -173,14 +176,28 @@ export class GraphCameraComponent {
   private activePointerId: number | null = null;
   private animationFrameId: number | null = null;
 
+  /** A fitted overview stays fitted across a resize until a manual gesture or follow takes over. */
+  private fittingOverview = false;
+  /** A fitted, very large scene must remain reachable after zooming in. */
+  private minimumZoom = MIN_CAMERA_ZOOM;
+
   constructor() {
     effect(() => this.cameraChange.emit(this.camera()));
     this.destroyRef.onDestroy(() => this.cancelCameraAnimation());
   }
 
+  ngAfterViewInit(): void {
+    const observer = new ResizeObserver(() => {
+      if (this.fittingOverview) this.fitAll({ animate: false });
+    });
+    observer.observe(this.viewportRef().nativeElement);
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
   protected onWheel(event: WheelEvent): void {
     event.preventDefault();
     this.cancelCameraAnimation();
+    this.fittingOverview = false;
     this.userInteract.emit();
 
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
@@ -257,10 +274,11 @@ export class GraphCameraComponent {
    * without faking wheel/pan input through the DOM.
    */
   setCameraState(state: GraphCameraState, options?: { animate?: boolean }): void {
+    this.fittingOverview = false;
     const next: GraphCameraState = {
       x: state.x,
       y: state.y,
-      scale: clamp(state.scale, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM),
+      scale: clamp(state.scale, this.minimumZoom, MAX_CAMERA_ZOOM),
     };
 
     if (options?.animate === false) {
@@ -272,10 +290,42 @@ export class GraphCameraComponent {
     this.animateCameraTo(next);
   }
 
+  /** Read a portable manual view. A fitted overview should simply fit again on return. */
+  readView(): MermaidRuntime.GraphView | null {
+    const bounds = this.measureContentRect();
+    if (this.fittingOverview || !bounds) return null;
+    const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
+    const camera = this.camera();
+    if (!viewport.width || !viewport.height || isGraphOutOfView(bounds, camera, viewport)) return null;
+    return {
+      centerX: (viewport.width / 2 - camera.x) / (camera.scale * bounds.width),
+      centerY: (viewport.height / 2 - camera.y) / (camera.scale * bounds.height),
+      scale: camera.scale,
+    };
+  }
+
+  /** Restore against the current viewport, leaving the existing view intact for invalid bookmarks. */
+  restoreView(view: MermaidRuntime.GraphView): boolean {
+    const bounds = this.measureContentRect();
+    if (!bounds || ![view.centerX, view.centerY, view.scale].every(Number.isFinite) || view.scale <= 0) return false;
+    const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
+    if (!viewport.width || !viewport.height) return false;
+    const scale = clamp(view.scale, this.minimumZoom, MAX_CAMERA_ZOOM);
+    const target = {
+      x: viewport.width / 2 - view.centerX * bounds.width * scale,
+      y: viewport.height / 2 - view.centerY * bounds.height * scale,
+      scale,
+    };
+    if (isGraphOutOfView(bounds, target, viewport)) return false;
+    this.setCameraState(target, { animate: false });
+    return true;
+  }
+
   /** Frame the whole projected content so all of it is visible. */
   fitAll(options?: { animate?: boolean }): void {
     const naturalRect = this.measureContentRect();
     if (naturalRect) this.frameRect(naturalRect, options);
+    this.fittingOverview = true;
   }
 
   /**
@@ -295,6 +345,7 @@ export class GraphCameraComponent {
    * should move the camera to a spot, not also re-fit the view around it.
    */
   centerOn(point: { x: number; y: number }, options?: { animate?: boolean }): void {
+    this.fittingOverview = false;
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
     if (viewport.width === 0 || viewport.height === 0) return;
 
@@ -318,16 +369,16 @@ export class GraphCameraComponent {
    * `maxScale` lets callers cap zoom-in (e.g. a single-node floor for follow).
    */
   frameRect(rect: GraphRect, options?: { maxScale?: number; animate?: boolean }): void {
+    this.fittingOverview = false;
     if (rect.width <= 0 || rect.height <= 0) return;
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
     if (viewport.width === 0 || viewport.height === 0) return;
 
-    const maxScale = Math.min(MAX_CAMERA_ZOOM, options?.maxScale ?? MAX_CAMERA_ZOOM);
-    const scale = clamp(
-      Math.min(viewport.width / rect.width, viewport.height / rect.height) * FRAME_PADDING_FACTOR,
-      MIN_CAMERA_ZOOM,
-      maxScale,
-    );
+    const maxScale = clamp(options?.maxScale ?? MAX_CAMERA_ZOOM, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM);
+    // A long workflow can require less than the usual 10% wheel-zoom floor.
+    const scale = Math.min(viewport.width / rect.width * FRAME_PADDING_FACTOR,
+      viewport.height / rect.height * FRAME_PADDING_FACTOR, maxScale);
+    this.minimumZoom = Math.min(scale, MIN_CAMERA_ZOOM);
     const target: GraphCameraState = {
       x: viewport.width / 2 - (rect.x + rect.width / 2) * scale,
       y: viewport.height / 2 - (rect.y + rect.height / 2) * scale,
@@ -389,7 +440,9 @@ export class GraphCameraComponent {
   }
 
   private beginPan(event: PointerEvent): void {
+    this.cancelCameraAnimation();
     this.isPanning.set(true);
+    this.fittingOverview = false;
     this.userInteract.emit();
     // Drop any text selection started in the few px before the pan threshold.
     window.getSelection()?.removeAllRanges();
@@ -398,6 +451,7 @@ export class GraphCameraComponent {
 
   private zoomFromCenter(factor: number): void {
     this.cancelCameraAnimation();
+    this.fittingOverview = false;
     this.userInteract.emit();
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
     this.zoomAtPoint(factor, viewport.width / 2, viewport.height / 2);
@@ -406,7 +460,7 @@ export class GraphCameraComponent {
   /** Scale by `factor` while keeping the world point under (px, py) fixed. */
   private zoomAtPoint(factor: number, px: number, py: number): void {
     const current = this.camera();
-    const nextScale = clamp(current.scale * factor, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM);
+    const nextScale = clamp(current.scale * factor, this.minimumZoom, MAX_CAMERA_ZOOM);
     if (nextScale === current.scale) return;
     const worldX = (px - current.x) / current.scale;
     const worldY = (py - current.y) / current.scale;
@@ -419,11 +473,10 @@ export class GraphCameraComponent {
 
   /** Natural (scale-1) bounds of the projected content, in scene coordinates. */
   private measureContentRect(): GraphRect | null {
-    const sceneEl = this.sceneRef().nativeElement;
-    const scale = this.camera().scale;
-    const rect = sceneEl.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0 || scale === 0) return null;
-    return { x: 0, y: 0, width: rect.width / scale, height: rect.height / scale };
+    // Layout dimensions exclude the CSS transform even when Angular has a
+    // newer camera state waiting to be painted.
+    const { offsetWidth: width, offsetHeight: height } = this.sceneRef().nativeElement;
+    return width && height ? { x: 0, y: 0, width, height } : null;
   }
 
   private animateCameraTo(target: GraphCameraState): void {

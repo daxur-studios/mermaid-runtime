@@ -1,8 +1,42 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { buildSubflowNode } from '../work-demo-data';
 import { MermaidRuntime, TaskGraphComponent } from '@daxur-studios/mermaid-runtime';
 import { nestedGroups, nestedNodes, nestedTransitions } from '../demo-data';
 
-type SubgraphScenario = 'stacked' | 'publishing';
+type SubgraphScenario = 'stacked' | 'publishing' | 'progress';
+type ProgressSample = 'overall' | 'sql' | 'parallel' | 'last' | 'finished';
+
+/** Shareable host themes for comparing the same running and completed steps. */
+const PROGRESS_STYLES = [
+  { id: 'dim', label: 'Dim completed layers' },
+  { id: 'front', label: 'Highlight running layers' },
+  { id: 'original', label: 'Original' },
+  { id: 'fill', label: 'Solid green layers' },
+  { id: 'pulse', label: 'Pulse child rings' },
+  { id: 'gold', label: 'Gold progress' },
+];
+
+/** Compare the same subgraph during parallel work and after both steps finish. */
+function buildProgressSample(sample: ProgressSample): MermaidRuntime.Node {
+  const finished = sample === 'finished';
+  const sqlComplete = finished || sample === 'last';
+  const sqlRunning = sample === 'sql' || sample === 'parallel';
+  const kafkaRunning = sample === 'parallel' || sample === 'last';
+  const detail = finished ? 'All four steps are complete.' : sqlComplete
+    ? 'Three of four steps are complete. Only Kafka is running.'
+    : 'Two of four steps are complete. The border stays at 50%.';
+  return buildSubflowNode('sync', 'Sync order', detail, [
+    { id: 'prepare', title: 'Prepare order', status: 'complete' },
+    { id: 'submit', title: 'Submit order', status: 'complete' },
+    { id: 'sql', title: 'Poll SQL cache', status: sqlComplete ? 'complete' : sqlRunning ? 'running' : 'undone', progressPercent: sqlRunning ? 75 : null },
+    { id: 'kafka', title: 'Await Kafka message', status: finished ? 'complete' : kafkaRunning ? 'running' : 'undone', progressPercent: kafkaRunning ? 25 : null },
+  ], [
+    { from: 'prepare', to: 'submit' },
+    { from: 'submit', to: 'sql' },
+    { from: 'submit', to: 'kafka' },
+  ]);
+}
 
 /** Synthetic subgraph sizes showcased on the stacked-cards demo. */
 const SHOWCASE_STEP_COUNTS = [2, 4, 10, 50] as const;
@@ -92,28 +126,40 @@ const STACKED_SHOWCASE_TRANSITIONS: MermaidRuntime.Transition[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubgraphsPage {
-  protected readonly scenario = signal<SubgraphScenario>('stacked');
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  protected readonly scenario = signal<SubgraphScenario>(
+    this.query.get('scenario') === 'progress' ? 'progress' : 'stacked',
+  );
+  protected readonly progressSample = signal<ProgressSample>('parallel');
+  protected readonly progressStyles = PROGRESS_STYLES;
+  protected readonly progressStyle = signal(
+    PROGRESS_STYLES.find(style => style.id === this.query.get('style'))?.id ?? 'dim',
+  );
+  protected readonly hasChildProgress = computed(() =>
+    this.scenario() === 'progress' && !!this.graph().nodes[0]?.activeChildNodeProgresses?.length,
+  );
   protected readonly showSubgraphStack = signal(true);
   protected readonly showSubgraphPreview = signal(false);
   protected readonly direction = signal<'TD' | 'LR'>('TD');
   protected readonly theme = signal<MermaidRuntime.MermaidThemeId>('dark');
   protected readonly stepTick = signal(1);
 
-  protected readonly nodes = computed<MermaidRuntime.Node[]>(() =>
-    this.scenario() === 'stacked' ? buildStackedShowcaseNodes(this.stepTick()) : nestedNodes,
-  );
+  protected readonly graph = computed<MermaidRuntime.Graph>(() => {
+    switch (this.scenario()) {
+      case 'progress':
+        return { nodes: [buildProgressSample(this.progressSample())], transitions: [] };
+      case 'stacked':
+        return { nodes: buildStackedShowcaseNodes(this.stepTick()), transitions: STACKED_SHOWCASE_TRANSITIONS };
+      case 'publishing':
+        return { nodes: nestedNodes, transitions: nestedTransitions, groups: nestedGroups };
+    }
+  });
 
-  protected readonly transitions = computed<MermaidRuntime.Transition[]>(() =>
-    this.scenario() === 'stacked' ? STACKED_SHOWCASE_TRANSITIONS : nestedTransitions,
-  );
-
-  protected readonly groups = computed<MermaidRuntime.NodeGroup[] | null>(() =>
-    this.scenario() === 'stacked' ? null : nestedGroups,
-  );
-
-  protected readonly rootLabel = computed(() =>
-    this.scenario() === 'stacked' ? 'Stacked subgraphs' : 'Publishing workflow',
-  );
+  protected readonly rootLabel = computed(() => ({
+    stacked: 'Stacked subgraphs',
+    publishing: 'Publishing workflow',
+    progress: 'Child progress',
+  })[this.scenario()]);
 
   protected onScenarioChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value as SubgraphScenario;

@@ -91,6 +91,7 @@ test('a skipped step’s tick is grey, up close and far out, never the kind’s 
   await page.goto('/work-e2e');
   await page.getByRole('combobox', { name: 'Environment', exact: true }).selectOption('dev');
   await page.getByRole('combobox', { name: 'View', exact: true }).selectOption({ label: 'Grouped steps' });
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Kinds by step type' }).check();
   await waitForStableGraph(page);
 
@@ -146,7 +147,7 @@ test('step kinds draw an icon and a toned chip that status colours do not overwr
   expect(probe.outside, 'icons sit inside their node').toBe(0);
   expect(probe.untoned, 'Mermaid node styling does not recolour the icon strokes').toBe(0);
   const texts = new Set(probe.chips.map((chip) => chip.text));
-  expect(texts, 'kind chips and the per-node poll override').toEqual(new Set(['psql', 'kafka', 'poll 5s']));
+  expect(texts, 'kind chips and the per-node poll override').toEqual(new Set(['psql', 'kafka', 'poll 5s', 'browser']));
   expect(probe.chips.find((chip) => chip.text === 'psql' && chip.started)?.color, 'status styling keeps the tone colour on a started step').toBe(ACCENT_TONE_RGB);
   expect(new Set(probe.chips.map((chip) => chip.tone)).size, 'tones differ between kinds').toBeGreaterThan(1);
   expect(errors).toEqual([]);

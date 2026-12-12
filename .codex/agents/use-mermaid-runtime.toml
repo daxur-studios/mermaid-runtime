@@ -67,9 +67,17 @@ imports: [TaskGraphComponent]
 />
 ```
 
+## Runner integration
+
+- Bind replay state to `[replayActive]` (default false) and the current event to `[replayEvent]`. This suppresses live pulses, result notifications and `runSettled` during playback. Restore live nodes when leaving replay. To mute live animation alone use `[activityPulses]="false"` on either viewer.
+- By default each new structural SVG fits after the swap. Status updates retain manual framing. Avoid scheduling another Fit on every render.
+- Optional on both viewers: bind `[viewKey]="run.id"` to remember manual pan and zoom separately for up to 32 paths in this viewer instance. Use a stable string across levels and ticks. Changing it clears all remembered views. Null disables memory. Active follow takes priority over restore.
+- For bookmarks, capture `canvas.readView()` before leaving (null means fit or follow). Restore the matching graph and path first. Call `canvas.restoreView(view)` once on the matching `renderSettled` event. The wrapper exposes `canvas()`. See the README for validation and lifetime.
+- Import `MermaidRuntimeConfig` from the package root for custom configuration. Both viewers use Mermaid directly and need no Markdown module.
+
 ## Theming (required, not optional)
 
-The canvas paints all status colours, outlines, and progress traces via CSS custom properties — it ships no colours of its own. The host **must** define, somewhere global:
+Set the host status palette globally for node outlines, minimap dots and inspector rows.
 
 ```scss
 --app-color-pass: #4caf50;    --app-color-pass-bg: rgba(76, 175, 80, 0.15);
@@ -78,15 +86,17 @@ The canvas paints all status colours, outlines, and progress traces via CSS cust
 --app-color-active: #2196f3; --app-color-active-bg: rgba(33, 150, 243, 0.15);
 ```
 
-Most fill/background rules fall back to a built-in colour if you skip this, but a few stroke rules — the **progress trace** and the **minimap node dots** — have no fallback and render invisible without `--app-color-pass`/`--app-color-fail` defined. Also relies on Angular Material's M3 tokens (`--mat-sys-primary`, `--mat-sys-surface`, `--mat-sys-outline(-variant)`, `--mat-sys-on-surface(-variant)`, `--mat-sys-surface-container(-high)`) for outlines/badges/chrome — already present if the host app applies Angular Material's `mat.theme(...)`.
+The viewer also uses Angular Material's M3 tokens (`--mat-sys-primary`, `--mat-sys-surface`, `--mat-sys-outline(-variant)`, `--mat-sys-on-surface(-variant)`, `--mat-sys-surface-container(-high)`) for outlines/badges/chrome — already present if the host app applies Angular Material's `mat.theme(...)`.
 
 ## Built-in overlays (automatic, no inputs)
 
 Paint from data you already pass — nothing to wire up beyond the theming vars above:
 
 - **Selected ring** (`[selectedNodeId]`) and **current ring** (`[currentNodeId]`) are two separate rings, same offset today — a node that's both shows overlapping, not nested, rings.
-- **Progress trace** grows along the node border with `progressPercent`, with an `NN%` badge on the bottom-right border; green (`--app-color-pass`) normally, red (`--app-color-fail`) once `status: 'failed'`. `activeChildNodeProgresses` adds one fainter ring per running child. Rings show only on unfinished nodes above 0% unless `[progressRings]="'always'"`; `[childProgressRings]="false"` hides the child rings.
-- **Subgraph corner badge & stacked cards**: drillable nodes get a solid accent border + a small "+" badge top-right, not a dashed outline, and by default (`[showSubgraphStack]="true"`; set `false` to opt out) draw a 3D receding stack of empty behind-cards beneath each drillable rectangular node — one per child step (up to 50), styled identically to normal nodes and updated back-to-front on live status changes without re-rendering Mermaid (tokens: `--mr-stack-card-fill`, `--mr-stack-card-stroke`).
+- **Progress trace** keeps visible `progressPercent` on the border (minimum 2 CSS px on screen). `--mr-progress-color` defaults to spring green. Failed traces use `--app-color-fail` (fallback `#f44336`). Supply running children in stable step order via `activeChildNodeProgresses: [75, 25]` for fainter rings from inner to outer. Only when overall progress is hidden does a lone visible child use the border. By default only unfinished nodes above 0% show progress. Use `[progressRings]="'always'"` for all reported values and `[childProgressRings]="false"` to hide child rings.
+- **Subgraph corner badge & stacked cards**. Drillable nodes get a solid border and a "+" badge. Rectangular nodes show up to 50 layers, updated back-to-front without re-rendering Mermaid. Set `[showSubgraphStack]="false"` to hide them. Idle layers use `--mr-stack-card-fill` and `--mr-stack-card-stroke`.
+- **Completed layers** behind a running node with visible progress now dim to 32%. Set `--mr-stack-progress-opacity: 1` on the viewer for the previous full intensity. The finished stack returns to full colour.
+- **Running layers** stay highlighted through the last step. Set `--mr-stack-secondary-opacity: 0.32` (default 1) on the viewer to dim the running parent shape only while a child layer is running. The front then returns to full intensity.
 
 ## Relocating built-in chrome (minimap / camera controls / breadcrumb)
 
@@ -126,6 +136,8 @@ Three pieces of chrome render built-in by default: corner minimap, floating zoom
 `(stateChange)` emits `{ nodes, currentNodeId, currentEvent, isReplaying }` — feed `nodes`/`currentNodeId` straight into `<mr-task-graph>`'s `[nodes]`/`[currentNodeId]`.
 
 ## Node shape
+
+**Node titles.** Aim for about 30–35 English characters including spaces for one or two lines at the default 200 px wrap width. Start with an action and the distinguishing object, e.g. “Verify order status in the cache”. Check the rendered label with its actual font, language and icon. Keep longer names intact and let them wrap. Put extra context in `detail`. Never truncate a title to meet the guideline.
 
 ```typescript
 const node: MermaidRuntime.Node = {

@@ -1,37 +1,63 @@
 <section class="page-copy">
-  <div class="heading"><h1>{{ stress ? 'Large-flow lab' : 'Trip creation E2E' }}</h1><span class="tag">Synthetic demo</span></div>
-  <p>{{ stress ? 'Compare expanded steps with compact subflows, then run status updates while panning and zooming.' : 'Legacy UI → Kafka + SQL → public API. Compare grouping, inspect steps, and navigate reusable flows.' }}</p>
+  <div class="heading"><h1>{{ source() === 'random' ? 'Random workflow' : stress ? 'Large-flow lab' : 'Trip creation E2E' }}</h1><span class="tag">Synthetic demo</span></div>
+  <p>{{ source() === 'random' ? 'Use the same size and seed to reproduce a graph.' : stress ? 'Compare expanded steps with compact subflows, then run status updates while panning and zooming.' : 'Double-click a group to open it. Select a step to inspect the run.' }}</p>
 </section>
 <section class="toolbar" aria-label="Scenario controls">
-  <button class="primary" (click)="shuffleGraph()" title="Generate a different random graph to test layouts">Random graph</button>
+  <button class="shuffle" (click)="shuffleGraph()" title="Generate a different random graph to test layouts">Random graph</button>
   @if (source() === 'random') {
-    <label>Size <select [ngModel]="randomSize()" (ngModelChange)="changeSize($event)"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-    <label>Seed <input type="number" min="0" step="1" [ngModel]="seed()" (change)="changeSeed($any($event.target).value)"></label>
+    <label>Size <select [formControl]="controls.randomSize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+    <label>Seed <input type="number" min="0" step="1" [value]="seed()" (change)="changeSeed($any($event.target).value)"></label>
     <span class="muted">{{ flow().phases.length }} groups · {{ flow().steps.length }} steps</span>
     <button (click)="showTripDemo()">Back to trip demo</button>
   } @else {
-    <label>Environment <select [ngModel]="environment()" (ngModelChange)="environment.set($event)" [disabled]="locked()"><option value="local">Local sandbox</option><option value="dev">Shared dev</option></select></label>
+    <label>Environment <select [formControl]="controls.environment"><option value="local">Local sandbox</option><option value="dev">Shared dev</option></select></label>
   }
   @if (stress && source() === 'trip') {
-    <label>Flow size <select [ngModel]="trips()" (ngModelChange)="trips.set($event); navigate([])" [disabled]="locked()"><option [ngValue]="1">24 steps · 1 trip</option><option [ngValue]="5">120 steps · 5 trips</option><option [ngValue]="10">240 steps · 10 trips</option></select></label>
+    <label>Flow size <select [formControl]="controls.trips"><option [ngValue]="1">24 steps · 1 trip</option><option [ngValue]="5">120 steps · 5 trips</option><option [ngValue]="10">240 steps · 10 trips</option></select></label>
   }
-  <label>View <select [ngModel]="view()" (ngModelChange)="changeView($event)"><option value="subflows">Compact subflows</option><option value="grouped">Grouped steps</option><option value="flat">All steps</option></select></label>
-  <label>Layout <select [ngModel]="direction()" (ngModelChange)="direction.set($event)"><option value="LR">Left to right</option><option value="TD">Top to bottom</option></select></label>
-  <label>Group flow <select [ngModel]="groupFlow()" (ngModelChange)="groupFlow.set($event)"><option value="alternate">Alternate (snake)</option><option value="same">Same direction</option></select></label>
-  <label>Scenario <select [ngModel]="fail()" (ngModelChange)="fail.set($event)" [disabled]="locked()"><option [ngValue]="false">Successful trip</option><option [ngValue]="true">{{ source() === 'random' ? 'A step fails' : 'SQL timeout' }}</option></select></label>
-  <label>Update cadence <select [ngModel]="speed()" (ngModelChange)="speed.set($event)" [disabled]="playing()"><option [ngValue]="500">2 / second</option><option [ngValue]="250">4 / second</option><option [ngValue]="100">10 / second</option></select></label>
-  <label class="check"><input type="checkbox" [ngModel]="follow()" (ngModelChange)="follow.set($event)"> Follow execution</label>
-  <label class="check"><input type="checkbox" [ngModel]="motion()" (ngModelChange)="motion.set($event)"> Activity pulses</label>
-  <label class="check"><input type="checkbox" [ngModel]="longLabels()" (ngModelChange)="longLabels.set($event)"> Long step names</label>
-  <label class="check"><input type="checkbox" [ngModel]="commands()" (ngModelChange)="commands.set($event)"> Command lines</label>
-  <label class="check"><input type="checkbox" [ngModel]="shapes()" (ngModelChange)="shapes.set($event)"> Kinds by step type</label>
-  <label class="check"><input type="checkbox" [ngModel]="times()" (ngModelChange)="times.set($event)"> Step times</label>
-  <label class="check"><input type="checkbox" [ngModel]="inspector()" (ngModelChange)="inspector.set($event)"> Step details</label>
+  <label>View <select [formControl]="controls.view"><option value="subflows">Compact subflows</option><option value="grouped">Grouped steps</option><option value="flat">All steps</option></select></label>
+  <label>Scenario
+    <select [formControl]="controls.scenario">
+      <option value="success">{{ source() === 'random' ? 'Successful run' : 'Successful trip' }}</option>
+      <option value="fail">{{ source() === 'random' ? 'A step fails' : 'SQL timeout' }}</option>
+      @if (source() === 'random') {
+        @for (choice of failureChoices(); track choice.type) {
+          <option [value]="choice.type">{{ choice.reason }}</option>
+        }
+      }
+    </select>
+  </label>
+  <button (click)="optionsOpen.set(!optionsOpen())" [attr.aria-expanded]="optionsOpen()" aria-controls="options">Options</button>
+  <div class="options" id="options" [hidden]="!optionsOpen()">
+    <label>Layout <select [formControl]="controls.direction"><option value="LR">Left to right</option><option value="TD">Top to bottom</option></select></label>
+    <label>Group flow <select [formControl]="controls.groupFlow"><option value="alternate">Alternate (snake)</option><option value="same">Same direction</option></select></label>
+    <label>Update cadence <select [formControl]="controls.speed"><option [ngValue]="500">2 / second</option><option [ngValue]="250">4 / second</option><option [ngValue]="100">10 / second</option></select></label>
+    <label class="check"><input type="checkbox" [formControl]="controls.motion"> Activity pulses</label>
+    <label class="check"><input type="checkbox" [formControl]="controls.longLabels"> Long step names</label>
+    @if (settings().longLabels) {
+      <label>Title style
+        <select [formControl]="controls.titleMode">
+          <option value="wrap">Wrap full title</option>
+          <option value="wide">Wider nodes</option>
+          <option value="short">Short action + details</option>
+        </select>
+      </label>
+    }
+    <label class="check"><input type="checkbox" [formControl]="controls.commands"> Command lines</label>
+    <label class="check"><input type="checkbox" [formControl]="controls.shapes"> Kinds by step type</label>
+    <label class="check"><input type="checkbox" [formControl]="controls.times"> Step times</label>
+    <label class="check"><input type="checkbox" [formControl]="controls.minimap"> Minimap</label>
+    <label class="check"><input type="checkbox" [formControl]="controls.inspector"> Step details</label>
+  </div>
 </section>
 <section class="runbar" aria-label="Simulation controls">
   <button class="primary" (click)="toggleRun()">{{ playing() ? 'Pause' : tick() === 0 ? 'Run simulation' : outcome() === 'Complete' || outcome() === 'Failed' ? 'Run again' : 'Resume' }}</button>
   <button (click)="advance()" [disabled]="playing() || outcome() === 'Complete' || outcome() === 'Failed'">Advance tick</button>
+  @if (source() === 'random') {
+    <button (click)="finish()" [disabled]="tick() >= limit()">Jump to result</button>
+  }
   <button (click)="reset()">Reset</button>
+  <label class="check"><input type="checkbox" [formControl]="controls.follow"> Follow execution</label>
   <button (click)="canvas.goToDepth(0)" [disabled]="path().length === 0">Back to overview</button>
   <span class="outcome" role="status">{{ outcome() }}</span>
   <span class="muted">{{ totalSteps() }} total steps · {{ path().length ? (source() === 'random' ? 'inside a group' : '4 steps in subflow') : graph().nodes.length + ' overview nodes' }} · Tick {{ tick() }}</span>
@@ -39,11 +65,11 @@
 </section>
 <div class="graph-shell">
   <mr-graph-canvas #canvas
-    [nodes]="graph().nodes" [transitions]="graph().transitions ?? null" [groups]="graph().groups ?? null"
-    [groupFlow]="groupFlow()" [decorations]="decorations()" [nodeKinds]="nodeKinds()" [showTimes]="times()" [(direction)]="direction" [path]="path()" (graphPathChange)="navigate($event)"
-    [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)" (renderSettled)="fitReplacedGraph(canvas)"
-    (nodeContextMenu)="openMenu($event)" [showDetail]="inspector()"
-    [followExecution]="follow()" [replayActive]="!motion()" [showSubgraphPreview]="false"
+    [farZoomScale]="farZoom()" [mermaidConfig]="labelConfig()" [nodes]="graph().nodes" [transitions]="graph().transitions ?? null" [groups]="graph().groups ?? null"
+    [groupFlow]="settings().groupFlow" [decorations]="decorations()" [nodeKinds]="nodeKinds()" [showTimes]="settings().times" [direction]="settings().direction" (directionChange)="controls.direction.setValue($event)" [path]="path()" [viewKey]="viewKey()" (graphPathChange)="navigate($event)"
+    [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)"
+    (nodeContextMenu)="openMenu($event)" [showDetail]="settings().inspector" [showMinimap]="settings().minimap"
+    [followExecution]="settings().follow" [activityPulses]="settings().motion" [showSubgraphPreview]="false"
     [rootLabel]="source() === 'random' ? 'Random graph' : 'Trip creation'" (keydown.escape)="canvas.closeContextMenu()">
     @if (canvas.contextMenuTarget(); as target) {
       <div overlay class="context-actions" aria-label="Step actions" [style.--menu-x]="menu().x + 'px'" [style.--menu-y]="menu().y + 'px'">
@@ -53,8 +79,32 @@
         <button (click)="canvas.closeContextMenu()">Dismiss</button>
       </div>
     }
-    @if (inspector()) {
-      <aside detail class="details" aria-label="Step details">
+    @if (settings().inspector) {
+      <aside #details detail class="details" aria-label="Step details">
+        @for (step of activities(); track step.id) {
+          <section class="activity" [attr.aria-label]="step.type + ' activity'">
+            <div class="activity-bar"><strong>{{ step.type }}</strong><small>Simulated · {{ playing() ? 'Running' : 'Paused' }}</small></div>
+            <h3>{{ step.title }}</h3>
+            @switch (step.type) {
+              @case ('Playwright') {
+                <div class="browser-frame">
+                  <div class="browser-tab"><span aria-hidden="true">● ● ●</span> {{ source() === 'trip' ? 'Trip entry' : 'Test page' }}</div>
+                  <div class="browser-page">
+                    <strong>{{ source() === 'trip' ? 'New trip' : 'Browser check' }}</strong>
+                    <div class="browser-field">{{ source() === 'trip' ? settings().depot : 'Sample input' }}</div>
+                    <span class="browser-action" [class.highlight]="(step.progressPercent ?? 0) >= 50">
+                      {{ source() === 'trip' ? 'Create trip' : 'Continue' }}
+                    </span>
+                  </div>
+                </div>
+              }
+              @case ('Kafka') {
+                <p>{{ step.title.startsWith('Subscribe') ? 'Opening subscription' : step.title.startsWith('Await listener') ? 'Checking listener readiness' : step.title.startsWith('Close') ? 'Closing listeners' : 'Waiting for a matching message' }}</p>
+              }
+              @case ('SQL') { <p>Waiting for a matching cache row · retry every 5 s</p> }
+            }
+          </section>
+        }
         @if (canvas.selectedNode(); as node) {
           <span class="eyebrow">{{ node.type }} · {{ node.status }}</span>
           <h2>{{ node.title }}</h2><p>{{ node.detail }}</p>
@@ -65,13 +115,15 @@
         }
         @if (source() === 'trip') {
           <hr><h3>Trip parameters</h3>
-          <label>Depot <input type="text" [ngModel]="depot()" (ngModelChange)="depot.set($event)" [disabled]="locked()"></label>
-          <label class="check"><input type="checkbox" [ngModel]="headed()" (ngModelChange)="headed.set($event)" [disabled]="locked()"> Headed Playwright</label>
-          <small>Demo configuration only. Reset to edit after a run starts.</small>
+          <label>Depot <input type="text" [formControl]="controls.depot"></label>
+          <label class="check"><input type="checkbox" [formControl]="controls.headed"> Headed Playwright</label>
+          @if (!locked() && !path().length) { <button (click)="previewBrowser(); details.scrollTop = 0">Preview browser step</button> }
+          <small class="preview-note">Synthetic frames only. Reset to edit after a run starts.</small>
           <hr><h3>Captured context · sample trip</h3><pre>{{ context() }}</pre>
         } @else {
           <hr><h3>Random graph</h3>
-          <p>{{ randomSize() }} · seed {{ seed() }}. Type the seed back in to bring this graph back.</p>
+          <label class="check"><input type="checkbox" [formControl]="controls.headed"> Headed Playwright</label>
+          <p>{{ settings().randomSize }} · seed {{ seed() }}. Type the seed back in to bring this graph back.</p>
         }
         <p class="hint">Right-click a node for actions. Double-click a subflow to enter; use the breadcrumb to return.</p>
       </aside>

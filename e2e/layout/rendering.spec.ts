@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectWholeGraph } from '../fixtures/graph-bounds';
 import {
   expectStableContainers,
   startLayoutProbe,
@@ -32,6 +33,7 @@ test('enters and leaves nested subgraphs without transient overflow', async ({ p
     await page.getByTestId(testId).click();
     await waitForStableGraph(page, generation);
     expectStableContainers(await stopLayoutProbe(page));
+    await expectWholeGraph(page);
   }
   await expect(page.getByTestId('graph-host')).toHaveAttribute('data-path', '');
 });
@@ -55,5 +57,6 @@ for (const width of [320, 480, 620, 900]) {
     await page.getByTestId('direction-toggle').click();
     await waitForStableGraph(page, generation);
     expectStableContainers(await stopLayoutProbe(page));
+    await expectWholeGraph(page);
   });
 }

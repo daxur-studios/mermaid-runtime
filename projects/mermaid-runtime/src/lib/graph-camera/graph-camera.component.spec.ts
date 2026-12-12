@@ -16,4 +16,47 @@ describe('GraphCameraComponent', () => {
     expect(emitted).toEqual(['LR']);
     expect(button.getAttribute('aria-label')).toContain('left-to-right');
   });
+
+  it('fits a long workflow below the usual wheel limit and zooms back in gradually', () => {
+    const fixture = TestBed.createComponent(GraphCameraComponent);
+    fixture.detectChanges();
+    const camera = fixture.componentInstance;
+    const viewport = fixture.nativeElement.querySelector('.graph-camera__viewport') as HTMLElement;
+    spyOn(viewport, 'getBoundingClientRect').and.returnValue(new DOMRect(0, 0, 400, 300));
+    camera.frameRect({ x: 0, y: 0, width: 12000, height: 200 }, { animate: false });
+    const fit = camera.cameraState();
+    expect(fit.x).toBeCloseTo(20);
+    expect(fit.scale).toBeCloseTo(0.03);
+    camera.zoomOut();
+    expect(camera.cameraState().scale).toBe(fit.scale);
+    camera.zoomIn();
+    expect(camera.cameraState().scale).toBeCloseTo(0.036, 4);
+    camera.zoomOut();
+    expect(camera.cameraState().scale).toBeCloseTo(fit.scale, 4);
+  });
+
+  it('restores the same world centre after a viewport change and rejects lost or invalid views', () => {
+    const fixture = TestBed.createComponent(GraphCameraComponent);
+    fixture.detectChanges();
+    const camera = fixture.componentInstance;
+    const viewport = fixture.nativeElement.querySelector('.graph-camera__viewport') as HTMLElement;
+    const scene = fixture.nativeElement.querySelector('.graph-camera__scene') as HTMLElement;
+    const rect = spyOn(viewport, 'getBoundingClientRect').and.returnValue(new DOMRect(0, 0, 400, 300));
+    spyOnProperty(scene, 'offsetWidth').and.returnValue(800);
+    spyOnProperty(scene, 'offsetHeight').and.returnValue(300);
+    camera.fitAll({ animate: false });
+    expect(camera.readView()).toBeNull();
+    camera.setCameraState({ x: -100, y: 0, scale: 1 }, { animate: false });
+    const view = camera.readView()!;
+    expect(view).toEqual({ centerX: 0.375, centerY: 0.5, scale: 1 });
+    rect.and.returnValue(new DOMRect(0, 0, 600, 400));
+    expect(camera.restoreView(view)).toBeTrue();
+    expect(camera.cameraState()).toEqual({ x: 0, y: 50, scale: 1 });
+    expect(camera.restoreView({ ...view, centerX: 100 })).toBeFalse();
+    expect(camera.restoreView({ ...view, scale: Infinity })).toBeFalse();
+    expect(camera.restoreView({ ...view, scale: 0 })).toBeFalse();
+    expect(camera.readView()).toEqual(view);
+    expect(camera.restoreView({ ...view, scale: 99 })).toBeTrue();
+    expect(camera.cameraState().scale).toBe(4);
+  });
 });

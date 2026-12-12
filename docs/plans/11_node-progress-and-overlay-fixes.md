@@ -1,6 +1,6 @@
 # Node progress and overlay fixes
 
-Date: 2026-10-05. Status: In progress. Items 1–4, 7 and 9 done, 8 partly ([implementation record](../runbook/07_progress-and-background-fixes.md)); 5 and 6 remain.
+Date: 2026-10-05. Status: In progress. Items 1–4 and 7–9 done ([implementation record](../runbook/07_progress-and-background-fixes.md)); 5 and 6 remain. [Child rings in the demo and README](../engineering-records/019_runner-review.md#2026-12-12--child-progress-rings) now cover item 8 and the demo part of 5.
 
 Source: user feedback on the Large-flow lab (session ledger, 2026-10-05). Related: [Multi-ring progress finding](../runbook/06_agent-setup-and-daemon-inventory.md#daemon-inventory-code-verified), [Canvas theme and background](10_canvas-theme-and-background-options.md), [Daemon extraction candidates](09_daemon-extraction-candidates.md).
 

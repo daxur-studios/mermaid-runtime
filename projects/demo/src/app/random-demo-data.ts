@@ -65,7 +65,7 @@ const FAIL_WINDOW_SPAN = 0.35;
 /** The demo clock moves in this many ticks at a time; run ends are rounded up to it. */
 const TICK_STEP = 0.25;
 
-/** Step types and how often each is drawn. `shell` has no kind style, so it shows the plain look. */
+/** Step types and how often each is drawn. Options can disable all kind styles. */
 const STEP_TYPES: readonly string[] = ['assert', 'assert', 'SQL', 'SQL', 'Kafka', 'Kafka', 'HTTP', 'HTTP', 'Playwright', 'context', 'shell'];
 
 /** Step titles for each type. SQL titles that start with `Poll` get the demo's polling decoration. */
@@ -292,11 +292,19 @@ export function generateRandomFlow(seed: number, size: RandomSize): RandomFlow {
   const failCandidates = runnable.length > 0 ? runnable : scheduled;
   const failIndex = Math.floor(failCandidates.length * (FAIL_WINDOW_START + rng() * FAIL_WINDOW_SPAN));
   const failStep = failCandidates[Math.min(failIndex, failCandidates.length - 1)];
+  return withFailureTarget({ seed, phases, steps: scheduled, edges, endTick: roundUpToClock(Math.max(...endByStep.values())) }, failStep);
+}
+
+/** A specific failure can be replayed against exactly the same graph and schedule. */
+export function withFailureTarget(
+  flow: Pick<RandomFlow, 'seed' | 'phases' | 'steps' | 'edges' | 'endTick'>,
+  failStep: RandomStep,
+): RandomFlow {
   const blocked = new Set<string>();
   const queue = [failStep.id];
   while (queue.length > 0) {
     const current = queue.pop()!;
-    for (const edge of edges) {
+    for (const edge of flow.edges) {
       if (edge.from === current && !blocked.has(edge.to)) {
         blocked.add(edge.to);
         queue.push(edge.to);
@@ -305,13 +313,23 @@ export function generateRandomFlow(seed: number, size: RandomSize): RandomFlow {
   }
 
   return {
-    seed, phases, steps: scheduled, edges,
+    ...flow,
     failStepId: failStep.id,
     blockedStepIds: blocked,
-    endTick: roundUpToClock(Math.max(...endByStep.values())),
     failTick: roundUpToClock(failStep.startTick + failStep.durationTicks),
   };
 }
+
+/** Synthetic causes shown only for tools present in the generated flow. */
+export const FAILURE_REASONS: Readonly<Record<string, string>> = {
+  SQL: 'SQL timeout',
+  Kafka: 'Kafka message timeout',
+  Playwright: 'Playwright locator missing',
+  HTTP: 'HTTP 503',
+  assert: 'Assertion mismatch',
+  shell: 'CLI exit code 1',
+  context: 'Missing context value',
+};
 
 /** The tick the simulation stops at: the end of the run, or the failure in the failing scenario. */
 export function readRandomLimit(flow: RandomFlow, fail: boolean): number {
@@ -350,7 +368,7 @@ export function buildRandomDemo(flow: RandomFlow, tick: number, view: DemoView, 
       type: step.type,
       status,
       detail: step.skipped ? 'Skipped: this synthetic step was ineligible.' : blocked ? 'Blocked: a step it waits on failed. This synthetic scenario stops at the failure.' : step.detail,
-      error: isFailing ? 'Synthetic failure: this step gave up after its retries.' : null,
+      error: isFailing ? FAILURE_REASONS[step.type] ?? 'Retries exhausted' : null,
       progressPercent: status === 'running' ? Math.min(100, Math.round((tick - step.startTick) / step.durationTicks * 100)) : status === 'complete' ? 100 : null,
     });
   }

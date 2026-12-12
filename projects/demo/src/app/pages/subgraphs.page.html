@@ -3,16 +3,38 @@
     <div class="header-row">
       <div>
         <h1>Subgraphs &amp; groups</h1>
-        <p>Double-click any drillable node to open its child graph, or step through the stacked cards to watch child status propagate back-to-front.</p>
+        @if (scenario() === 'progress') {
+          <p>{{ graph().nodes[0].detail }} Double-click Sync order to inspect the steps.</p>
+        } @else {
+          <p>Double-click any drillable node to open its child graph, or step through the stacked cards to watch child status propagate back-to-front.</p>
+        }
       </div>
       <div class="controls" role="toolbar" aria-label="Subgraph view controls">
         <label class="control">
           <span>Scenario</span>
           <select aria-label="Scenario" [value]="scenario()" (change)="onScenarioChange($event)">
             <option value="stacked">Stacked cards (2 / 4 / 10 / 50 steps)</option>
+            <option value="progress">Child progress</option>
             <option value="publishing">Publishing workflow</option>
           </select>
         </label>
+        @if (scenario() === 'progress') {
+          <div role="group" aria-label="Progress rings" class="samples">
+            <button class="btn" type="button" [attr.aria-pressed]="progressSample() === 'overall'" (click)="progressSample.set('overall')">Overall only</button>
+            <button class="btn" type="button" [attr.aria-pressed]="progressSample() === 'sql'" (click)="progressSample.set('sql')">+ SQL 75%</button>
+            <button class="btn" type="button" [attr.aria-pressed]="progressSample() === 'parallel'" (click)="progressSample.set('parallel')">+ SQL 75% &amp; Kafka 25%</button>
+            <button class="btn" type="button" [attr.aria-pressed]="progressSample() === 'last'" (click)="progressSample.set('last')">Last step</button>
+            <button class="btn" type="button" [attr.aria-pressed]="progressSample() === 'finished'" (click)="progressSample.set('finished')">Finished</button>
+          </div>
+          <label class="control">
+            <span>Style</span>
+            <select #stylePicker aria-label="Progress style" (change)="progressStyle.set(stylePicker.value)">
+              @for (style of progressStyles; track style.id) {
+                <option [value]="style.id" [selected]="style.id === progressStyle()">{{ style.label }}</option>
+              }
+            </select>
+          </label>
+        }
         <label class="control control--check">
           <input type="checkbox" [checked]="showSubgraphStack()" (change)="onStackToggle($event)" />
           <span>Stacked cards</span>
@@ -44,9 +66,12 @@
   </div>
   <div class="graph">
     <mr-task-graph
-      [nodes]="nodes()"
-      [transitions]="transitions()"
-      [groups]="groups()"
+      [attr.data-progress-style]="scenario() === 'progress' ? progressStyle() : null"
+      [class.has-child-progress]="hasChildProgress()"
+      [viewKey]="scenario()"
+      [nodes]="graph().nodes"
+      [transitions]="graph().transitions ?? null"
+      [groups]="graph().groups ?? null"
       [showInspector]="true"
       [showSubgraphStack]="showSubgraphStack()"
       [showSubgraphPreview]="showSubgraphPreview()"

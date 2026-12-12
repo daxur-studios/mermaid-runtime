@@ -4,14 +4,15 @@ import { Subscription } from "rxjs";
 import mermaid from "mermaid";
 
 import { MermaidRuntime } from "../task-graph-model";
-import { GraphCameraComponent, type GraphCameraState, type GraphRect } from "../graph-camera/graph-camera.component";
+import { GraphCameraComponent, type GraphRect } from "../graph-camera/graph-camera.component";
 import { MinimapComponent } from "../minimap/minimap.component";
 import { GraphBreadcrumbComponent, type GraphBreadcrumbEntry } from "../graph-breadcrumb/graph-breadcrumb.component";
-import { buildMermaidRuntimeConfig, readMermaidRuntimeConfigKey, withNodeLabelLayout, type MermaidRuntimeConfig } from "../mermaid-theme";
+import { buildMermaidRuntimeConfig, withNodeLabelLayout, type MermaidRuntimeConfig } from "../mermaid-theme";
 import { ensureMermaidConfigured } from "../mermaid-config";
-import { hashPreviewStructure, hashPreviewStatuses, resolvePreviewEdges, resolvePreviewStatusClass } from "../graph-preview/graph-preview.utils";
+import { hashPreviewStructure, resolvePreviewEdges, resolvePreviewStatusClass } from "../graph-preview/graph-preview.utils";
 import { buildTopStartOutlinePath, computeOutlinePerimeterLength, offsetPolygonGeometry, offsetRectGeometry, type OffsetShapeGeometry, type ShapePoint } from "./shape-offset.utils";
 import { readIconContent, resolveNodeStyle, toToneClass, type IconContent, type ResolvedNodeStyle } from "./node-kind.utils";
+import { GraphViewMemory } from "./graph-view-memory";
 import { LayoutStabilityTracker } from "./layout-stability";
 import { computeBackgroundPatternLevels, DEFAULT_PATTERN_GAP_PX } from "./background-pattern.utils";
 import { raiseGroupLabels } from "./group-label.utils";
@@ -74,40 +75,19 @@ export interface MinimapNodeRect {
 /**
  * One drilled-into level on the subgraph navigation stack.
  *
- * Value: Captures the parent node we entered, its breadcrumb label, and the
- * child graph rendered at this level, so the viewer can render and leave any
- * depth without re-resolving the chain.
+ * Store only the path and label. Each status tick resolves current child data.
  */
 interface GraphFrame {
   /** Real id (in its parent graph) of the node that was entered. */
   nodeId: string;
   /** Label shown for this level in the breadcrumb. */
   label: string;
-  /** The child graph rendered at this level. */
+}
+
+/** One pending or rendered thumbnail, updated with the latest immutable status snapshot. */
+interface InlinePreview {
+  hash: string;
   graph: MermaidRuntime.Graph;
-}
-
-/**
- * Camera snapshot captured before a structural Mermaid re-render.
- *
- * VALUE: Lets the canvas keep the previous graph visible while Mermaid renders
- * the next structure in an off-camera sandbox, then restore or recompute the
- * camera only after the finished SVG is swapped into place.
- */
-interface PendingStructuralRerender {
-  token: number;
-  previousCameraState: GraphCameraState;
-}
-
-/**
- * Pixel size lock applied to the visible Mermaid host during a structural swap.
- *
- * VALUE: Keeps the camera scene's intrinsic size stable even if the browser
- * briefly paints between removing the old SVG and fully settling on the new one.
- */
-interface GraphHostSize {
-  width: number;
-  height: number;
 }
 
 /**
@@ -214,8 +194,7 @@ type ReservedLabelContentKind = keyof typeof RESERVED_LABEL_CONTENT_SIZE;
  * node shape, redrawn larger, so it reads as a ring around the node rather
  * than a border on it.
  *
- * VALUE: Kept larger than {@link NODE_PROGRESS_TRACE_OFFSET_PX} so the two
- * rings never overlap: shape → progress trace → this outline, outside-in.
+ * VALUE: Leaves room for stacked progress rings.
  */
 const NODE_OUTLINE_OFFSET_PX = 12;
 
@@ -225,12 +204,8 @@ const SELECTED_OUTLINE_CLASS = "mr-node-outline-selected";
 /** CSS class for the current/live-focus-node outline ring (thick, blue — see graph-canvas.component.scss). */
 const CURRENT_OUTLINE_CLASS = "mr-node-outline-current";
 
-/**
- * Outward offset (px) for the progress trace — smaller than
- * {@link NODE_OUTLINE_OFFSET_PX} so it sits in the gap between the node's own
- * border and the selected/current outline ring, never touching either.
- */
-const NODE_PROGRESS_TRACE_OFFSET_PX = 5;
+/** A trace on the border is the overall value, or a lone visible child. */
+const PROGRESS_TRACE_BORDER_CLASS = "mr-node-progress-trace--border";
 
 /** CSS class for the shape-tracing progress ring (see graph-canvas.component.scss). */
 const PROGRESS_TRACE_CLASS = "mr-node-progress-trace";
@@ -239,12 +214,12 @@ const PROGRESS_TRACE_CLASS = "mr-node-progress-trace";
 const PROGRESS_BADGE_CLASS = "mr-node-progress-badge";
 
 /**
- * Extra outward offset (px) for each running-child ring beyond the overall ring.
+ * Gap in scene pixels between the border, successive child rings and the focus outline.
  *
  * VALUE: Separates stacked rings by more than their stroke width, so each
  * stays readable as its own ring.
  */
-const NODE_PROGRESS_STACK_OFFSET_PX = 4;
+const NODE_PROGRESS_STACK_OFFSET_PX = 5;
 
 /**
  * Modifier class on the fainter per-running-child rings. Their opacity is the
@@ -362,14 +337,6 @@ const NODE_ICON_KEY_ATTRIBUTE = "mrIcon";
 const FOLLOW_MAX_ZOOM = 1.4;
 
 /**
- * Default camera snapshot used when the child camera is not yet available.
- *
- * VALUE: Structural render bookkeeping always has a camera state to restore,
- * even during very early initialization.
- */
-const DEFAULT_CAMERA_STATE: GraphCameraState = { x: 0, y: 0, scale: 1 };
-
-/**
  * How far (px) the pointer may travel between press and release and still count
  * as a click.
  *
@@ -404,8 +371,7 @@ const OUT_OF_VIEW_PROMPT_DELAY_MS = 500;
 /**
  * Class name applied to the hidden Mermaid render sandbox.
  *
- * VALUE: MutationObserver callbacks can cheaply ignore sandbox-only DOM churn
- * while the visible graph continues to react to real swaps.
+ * VALUE: Keeps temporary layout measurement outside the visible viewport.
  */
 const RENDER_SANDBOX_CLASS = "graph-canvas__render-sandbox";
 
@@ -743,6 +709,9 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   readonly replayActive = input<boolean>(false);
 
+  /** Live activity pulses are on by default. Set false to mute them without suppressing runSettled. */
+  readonly activityPulses = input(true);
+
   /**
    * Current timeline event to animate during replay.
    *
@@ -886,6 +855,9 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   readonly path = input<readonly string[]>([]);
 
+  /** Opt into per-path pan and zoom memory. Null (default) fits on navigation. Change key for a fresh run. */
+  readonly viewKey = input<string | null>(null);
+
   /**
    * When true, the camera keeps the running ("green") nodes framed as the run
    * progresses. A manual pan/zoom pauses it until the host re-enables follow or
@@ -980,6 +952,10 @@ export class GraphCanvasComponent implements AfterViewInit {
    * user has drilled into. The top frame decides what the viewer renders.
    */
   private readonly graphStack = signal<GraphFrame[]>([]);
+  private readonly viewMemory = new GraphViewMemory();
+  private displayedLevel: { path: string; source: string } | null = null;
+  /** Two levels may have identical Mermaid text and still require a fresh fit. */
+  private readonly levelPath = computed(() => JSON.stringify(this.graphStack().map(frame => frame.nodeId)));
 
   /**
    * Resolve the visible level from current host data, not the snapshot captured
@@ -1211,6 +1187,7 @@ export class GraphCanvasComponent implements AfterViewInit {
 
   /** The settled run, kept as a small pill after the banner has gone; null while a run is in progress. */
   protected readonly runPill = computed(() => {
+    if (this.replayActive()) return null;
     const summary = this.runSummary();
     if (summary.state !== "complete" && summary.state !== "failed") return null;
     const time = formatDurationMs(summary.durationMs);
@@ -1223,10 +1200,8 @@ export class GraphCanvasComponent implements AfterViewInit {
   private runResultTimer: ReturnType<typeof setTimeout> | null = null;
   private outOfViewTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** True once the first Mermaid node has rendered, so we fit the view once. */
-  private hasFitInitialView = false;
-
-  private readonly subgraphStructureHashes = new Map<string, string>();
+  /** Identity guards async preview results, including a switch away and back to the same shape. */
+  private readonly subgraphPreviews = new Map<string, InlinePreview>();
 
   private readonly canvasFocusSubscription = new Subscription();
 
@@ -1235,17 +1210,8 @@ export class GraphCanvasComponent implements AfterViewInit {
 
   private followFramePending = false;
 
-  /** Last structural Mermaid source rendered into the canvas. */
-  private lastStructureRenderKey: string | null = null;
-
-  /** Active structural re-render waiting for its post-render layout to settle. */
-  private pendingStructuralRerender: PendingStructuralRerender | null = null;
-
   /** Pending animation frame for structural-layout settling. */
   private structuralLayoutSettleFrame: number | null = null;
-
-  /** Monotonic token for invalidating stale structural-layout settle loops. */
-  private structuralLayoutToken = 0;
 
   /** Current in-flight main-graph Mermaid render token. */
   private mainGraphRenderToken = 0;
@@ -1279,46 +1245,15 @@ export class GraphCanvasComponent implements AfterViewInit {
     const pointerDownListener = (event: PointerEvent) => {
       this.lastPointerDown = { x: event.clientX, y: event.clientY };
     };
-    const chartObserver = new MutationObserver((mutations) => {
-      const hasRealMutations = mutations.some((m) => {
-        const element = m.target instanceof Element ? m.target : m.target.parentElement;
-        if (element) {
-          if (element.closest(`.${RENDER_SANDBOX_CLASS}`)) {
-            return false;
-          }
-          if (element.closest("mr-minimap, .mr-minimap")) {
-            return false;
-          }
-          if (element.closest(`.${REPLAY_ANIMATION_OVERLAY_CLASS}, .${REPLAY_EDGE_TRACE_CLASS}`)) {
-            return false;
-          }
-          if (element.closest(".task-graph-node-subgraph-preview")) {
-            return false;
-          }
-          if (element.closest(`.${NODE_DECORATION_CLASS}`)) {
-            return false;
-          }
-          if (element.closest(`.${NODE_ICON_CLASS}, .${GROUP_TIME_CLASS}, .${NODE_FAR_CLASS}`)) {
-            return false;
-          }
-        }
-        return true;
-      });
-      if (hasRealMutations) {
-        this.onChartMutation();
-      }
-    });
     host.addEventListener("pointerdown", pointerDownListener, true);
     host.addEventListener("click", clickListener, true);
     host.addEventListener("dblclick", dblClickListener, true);
     host.addEventListener("contextmenu", contextMenuListener, true);
-    chartObserver.observe(host, { childList: true, subtree: true });
     this.destroyRef.onDestroy(() => {
       host.removeEventListener("pointerdown", pointerDownListener, true);
       host.removeEventListener("click", clickListener, true);
       host.removeEventListener("dblclick", dblClickListener, true);
       host.removeEventListener("contextmenu", contextMenuListener, true);
-      chartObserver.disconnect();
       this.clearReplayAnimationFrame();
       this.clearReplayAnimationTimer();
       clearTimeout(this.runResultTimer ?? undefined);
@@ -1326,13 +1261,17 @@ export class GraphCanvasComponent implements AfterViewInit {
       clearInterval(this.liveTimeTimer ?? undefined);
       this.mainGraphRenderToken++;
       this.cancelStructuralLayoutSettle();
-      this.clearRenderedGraphHostSizeLock();
       this.renderSandboxHost.remove();
     });
 
     effect(() => this.scheduleSelectedNodeClass(this.highlightedNodeId()));
 
     effect(() => {
+      if (this.replayActive()) {
+        clearTimeout(this.runResultTimer ?? undefined);
+        this.runResultVisible.set(false);
+        return;
+      }
       const summary = this.runSummary();
       untracked(() => this.trackRunState(summary));
     });
@@ -1359,22 +1298,24 @@ export class GraphCanvasComponent implements AfterViewInit {
       untracked(() => this.scheduleOutOfViewPrompt(outOfView));
     });
 
+    // A new run can reuse the same SVG. A new theme can resize the same source.
+    // Both invalidate earlier positions, independently of the render token.
     effect(() => {
-      if (!this.viewReady()) return;
-      const source = this.mermaidSource();
-      const config = this.mermaidOptions();
-      const structureKey = `${readMermaidRuntimeConfigKey(config)}\u0000${source}`;
-      untracked(() => void this.renderMainGraph(structureKey, source, config));
+      this.viewKey();
+      this.mermaidOptions();
+      untracked(() => {
+        this.viewMemory.clear();
+        if (!this.displayedLevel) return;
+        if (!(this.followActive() && this.activeFocusId())) this.cameraRef().fitAll({ animate: false });
+      });
     });
 
-    // A new direction or group wrap rearranges the whole layout, so the previous
-    // camera framing is meaningless — fit the new arrangement once it renders.
     effect(() => {
-      this.direction();
-      this.groupsPerLine();
-      untracked(() => {
-        this.hasFitInitialView = false;
-      });
+      if (!this.viewReady()) return;
+      this.levelPath();
+      const source = this.mermaidSource();
+      const config = this.mermaidOptions();
+      untracked(() => void this.renderMainGraph(source, config));
     });
 
     effect(() => {
@@ -1384,10 +1325,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       }
     });
 
-    // Keep the navigation stack in sync with the host-controlled `path` input so
-    // browser back/forward can restore subgraph depth. Reads only `path` (and the
-    // resolver) tracked; the graph inputs are read untracked so replay status
-    // ticks never rebuild the stack.
+    // Re-resolve the current chain when its data arrives, changes or disappears.
     effect(() => this.reconcileStackToPath(this.path()));
 
     // Status colouring and the "current" highlight live as DOM classes on the
@@ -1399,6 +1337,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       this.statusKey();
       this.currentNodeId();
       this.replayActive();
+      this.activityPulses();
       this.replayEvent();
       this.effectiveStatusStyles();
       this.decorations();
@@ -1416,6 +1355,7 @@ export class GraphCanvasComponent implements AfterViewInit {
     // level changes, or resolved subgraphs load/update.
     effect(() => {
       this.showSubgraphPreview();
+      this.effectiveStatusStyles();
       this.graphStack();
       this.activeNodes();
 
@@ -1489,6 +1429,9 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   private buildGraph(): string {
     const nodes = this.activeNodes();
+    // An empty level is valid while the host loads data. Mermaid rejects
+    // a class directive without any node aliases.
+    if (!nodes.length) return "";
     const { toAlias } = this.aliasMap();
     const decorations = this.decorations();
     const aliasFor = (id: string): string | undefined => toAlias.get(id);
@@ -2105,21 +2048,16 @@ export class GraphCanvasComponent implements AfterViewInit {
     return value.replace(/"/g, '#quot;');
   }
 
-  private onChartMutation(): void {
-    try {
-      // Guard against early DOM mutations before Angular has populated required inputs
-      this.nodes();
-    } catch (err) {
-      return;
-    }
-
-    const renderedGraphHost = this.readRenderedGraphHost();
-    if (!renderedGraphHost?.querySelector(".node")) return;
+  /**
+   * Only a completed SVG swap can settle a generation. Breadcrumbs, inspector
+   * updates and thumbnail mutations can all arrive while the old SVG is visible.
+   */
+  private finishGraphSwap(renderedGraphHost: HTMLElement): void {
     this.measureGroupFootprints(renderedGraphHost);
     this.setRenderPhase(this.mainGraphRenderToken, "decorating");
 
-    // Clear hashes on structural parent re-render so all subgraph previews are redrawn
-    this.subgraphStructureHashes.clear();
+    // Each SVG owns its own thumbnail elements.
+    this.subgraphPreviews.clear();
 
     // A structural re-render produces fresh, class-less nodes; re-apply status
     // (which also shrinks stacked subgraph front cards before outlines/rings read them).
@@ -2128,32 +2066,40 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.applySubgraphPreviews();
     this.applyNodeProgressBars();
 
-    const pendingStructuralRerender = this.pendingStructuralRerender;
-    if (pendingStructuralRerender) {
-      this.pendingStructuralRerender = null;
-      this.finalizeStructuralRerender(pendingStructuralRerender.previousCameraState);
-      this.scheduleRenderStable();
-      return;
-    }
-
+    this.setRenderPhase(this.mainGraphRenderToken, "fitting-camera");
     this.updateMinimap();
-
+    const level = { path: this.levelPath(), source: this.mermaidSource() };
+    this.displayedLevel = level;
     if (this.followActive() && this.activeFocusId()) {
-      // First render (or a re-render) with follow on and a focus node: frame it.
-      this.requestFrameActiveNode();
-    } else if (!this.hasFitInitialView) {
-      // No focus to follow (idle, or a freshly-entered subgraph): fit the whole
-      // level once so the new graph is visible.
-      this.hasFitInitialView = true;
-      requestAnimationFrame(() => this.cameraRef().fitAll());
+      this.frameActiveNode({ animate: false });
+    } else {
+      this.cameraRef().fitAll({ animate: false });
+      const previous = this.viewMemory.lookup(level.path, level.source);
+      if (previous) this.restoreView(previous);
     }
     this.scheduleRenderStable();
   }
 
-  private async renderMainGraph(structureKey: string, source: string, config: MermaidRuntimeConfig): Promise<void> {
-    this.prepareStructuralRerender(structureKey);
+  private async renderMainGraph(source: string, config: MermaidRuntimeConfig): Promise<void> {
+    // Save against the last promoted SVG, never against a pending child render.
+    if (this.viewKey() !== null && this.displayedLevel) {
+      const { path, source } = this.displayedLevel;
+      this.viewMemory.save(path, source, this.readView());
+    }
+    this.displayedLevel = null;
     const token = ++this.mainGraphRenderToken;
     this.setRenderPhase(token, "rendering");
+
+    if (!source) {
+      this.renderSandboxHost.replaceChildren();
+      this.readRenderedGraphHost()?.replaceChildren();
+      this.subgraphPreviews.clear();
+      // The empty scene still has padding. It is not a graph extent.
+      this.minimapContentRect.set(null);
+      this.minimapNodes.set([]);
+      this.scheduleRenderStable();
+      return;
+    }
 
     try {
       ensureMermaidConfigured(config);
@@ -2169,9 +2115,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       const sandboxSettled = await this.waitForStableSandboxLayout(token);
       if (!sandboxSettled || token !== this.mainGraphRenderToken) {
         if (token === this.mainGraphRenderToken) {
-          this.pendingStructuralRerender = null;
           this.renderSandboxHost.replaceChildren();
-          this.clearRenderedGraphHostSizeLock();
           this.setRenderPhase(token, "error", "Sandbox SVG layout did not settle");
         }
         return;
@@ -2191,44 +2135,14 @@ export class GraphCanvasComponent implements AfterViewInit {
       renderedGraphHost.innerHTML = this.renderSandboxHost.innerHTML;
       this.renderSandboxHost.replaceChildren();
       bindFunctions?.(renderedGraphHost);
+      this.finishGraphSwap(renderedGraphHost);
     } catch (err) {
       if (token === this.mainGraphRenderToken) {
-        this.pendingStructuralRerender = null;
         this.renderSandboxHost.replaceChildren();
-        this.clearRenderedGraphHostSizeLock();
       }
       this.setRenderPhase(token, "error", err instanceof Error ? err.message : String(err));
       console.error("Failed to render Mermaid graph canvas", err);
     }
-  }
-
-  /**
-   * Snapshot the current camera before a structural Mermaid re-render starts.
-   *
-   * VALUE: The previous graph stays visible while Mermaid renders offscreen, and
-   * once the finished SVG is swapped into view the camera can either restore the
-   * prior viewport or compute a new fit/follow target.
-   */
-  private prepareStructuralRerender(structureKey: string): void {
-    // A render that supersedes one which never reached the screen is still the
-    // first visible render: there is no previous graph to keep on screen or to
-    // freeze the host size from (freezing an empty host makes fit-all zoom to max).
-    if (this.lastStructureRenderKey === null || !this.readRenderedGraphHost()?.querySelector("svg")) {
-      this.lastStructureRenderKey = structureKey;
-      return;
-    }
-    if (this.lastStructureRenderKey === structureKey) {
-      return;
-    }
-
-    this.lastStructureRenderKey = structureKey;
-    this.cancelStructuralLayoutSettle();
-    const frozenHostSize = this.measureRenderedGraphHostSize();
-    this.pendingStructuralRerender = {
-      token: ++this.structuralLayoutToken,
-      previousCameraState: this.readCameraComponent()?.cameraState() ?? DEFAULT_CAMERA_STATE,
-    };
-    this.applyRenderedGraphHostSizeLock(frozenHostSize);
   }
 
   /**
@@ -2278,38 +2192,6 @@ export class GraphCanvasComponent implements AfterViewInit {
     });
   }
 
-  /**
-   * Finish a structural Mermaid re-render after its layout settles.
-   *
-   * VALUE: The camera either resumes follow, fits a new level/direction change,
-   * or restores the user's prior viewport without ever measuring a stale label
-   * box from the in-flight render.
-   */
-  private finalizeStructuralRerender(previousCameraState: GraphCameraState): void {
-    this.setRenderPhase(this.mainGraphRenderToken, "fitting-camera");
-    this.updateMinimap();
-
-    if (this.followActive() && this.activeFocusId()) {
-      this.frameActiveNode({ animate: false });
-      requestAnimationFrame(() => this.clearRenderedGraphHostSizeLock());
-      return;
-    }
-
-    if (!this.hasFitInitialView) {
-      this.hasFitInitialView = true;
-      // Release the swap size lock *before* fitting: the lock holds the host at
-      // the previous graph's size (and CSS-scales the new SVG into it), so
-      // fitting under it frames the old dimensions — e.g. after a direction or
-      // group-wrap change. Unlock + fit run in one task, so no frame paints between.
-      this.clearRenderedGraphHostSizeLock();
-      this.cameraRef().fitAll({ animate: false });
-      return;
-    }
-
-    this.cameraRef().setCameraState(previousCameraState, { animate: false });
-    requestAnimationFrame(() => this.clearRenderedGraphHostSizeLock());
-  }
-
   private setRenderPhase(generation: number, phase: GraphRenderPhase, message?: string): void {
     if (generation !== this.mainGraphRenderToken && generation !== 0) return;
     this.renderStatus.set({
@@ -2341,15 +2223,6 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.structuralLayoutSettleFrame = null;
   }
 
-  /** Safe access to the child camera before/after view init. */
-  private readCameraComponent(): GraphCameraComponent | null {
-    try {
-      return this.cameraRef();
-    } catch {
-      return null;
-    }
-  }
-
   /** Read the current Mermaid SVG bounds inside a specific render root. */
   private measureSvgBounds(root: ParentNode): DOMRect | null {
     const svg = root.querySelector("svg");
@@ -2371,69 +2244,6 @@ export class GraphCanvasComponent implements AfterViewInit {
     } catch {
       return null;
     }
-  }
-
-  /**
-   * Measure the visible Mermaid host's current box size in CSS pixels.
-   *
-   * VALUE: Lets a structural rerender temporarily hold the camera scene at its
-   * previous intrinsic size while the new SVG is swapped in.
-   */
-  private measureRenderedGraphHostSize(): GraphHostSize | null {
-    const host = this.readRenderedGraphHost();
-    if (!host) {
-      return null;
-    }
-
-    const bounds = host.getBoundingClientRect();
-    if (bounds.width === 0 || bounds.height === 0) {
-      return null;
-    }
-
-    return {
-      width: bounds.width,
-      height: bounds.height,
-    };
-  }
-
-  /**
-   * Lock the visible Mermaid host to a fixed size for the structural swap window.
-   *
-   * VALUE: Prevents the camera scene's intrinsic size from collapsing or
-   * expanding for a frame before the final camera state has been restored.
-   */
-  private applyRenderedGraphHostSizeLock(size: GraphHostSize | null): void {
-    const host = this.readRenderedGraphHost();
-    if (!host || !size) {
-      return;
-    }
-
-    host.style.width = `${size.width}px`;
-    host.style.height = `${size.height}px`;
-    host.style.minWidth = `${size.width}px`;
-    host.style.minHeight = `${size.height}px`;
-    host.style.maxWidth = `${size.width}px`;
-    host.style.maxHeight = `${size.height}px`;
-  }
-
-  /**
-   * Release any temporary structural-swap size lock on the visible Mermaid host.
-   *
-   * VALUE: Once the corrected camera state has painted, the new graph regains
-   * its natural intrinsic size for future fits and follow measurements.
-   */
-  private clearRenderedGraphHostSizeLock(): void {
-    const host = this.readRenderedGraphHost();
-    if (!host) {
-      return;
-    }
-
-    host.style.removeProperty("width");
-    host.style.removeProperty("height");
-    host.style.removeProperty("min-width");
-    host.style.removeProperty("min-height");
-    host.style.removeProperty("max-width");
-    host.style.removeProperty("max-height");
   }
 
   private updateMinimap(): void {
@@ -2487,6 +2297,16 @@ export class GraphCanvasComponent implements AfterViewInit {
   /** @see zoomIn */
   resetCamera(): void {
     this.cameraRef().reset();
+  }
+
+  /** Capture the manual view for a host bookmark. Null means fit or automatic follow. */
+  readView(): MermaidRuntime.GraphView | null {
+    return !this.displayedLevel || (this.followActive() && this.activeFocusId()) ? null : this.cameraRef().readView();
+  }
+
+  /** Apply a bookmark after renderSettled. An active follow or invalid position leaves the view alone. */
+  restoreView(view: MermaidRuntime.GraphView): boolean {
+    return !!this.displayedLevel && !(this.followActive() && this.activeFocusId()) && this.cameraRef().restoreView(view);
   }
 
   /** Called by the camera when the user manually pans/zooms — pauses follow. */
@@ -2560,7 +2380,7 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.followFramePending = true;
     requestAnimationFrame(() => {
       this.followFramePending = false;
-      this.frameActiveNode();
+      if (this.renderStatus().phase === "stable") this.frameActiveNode();
     });
   }
 
@@ -2794,7 +2614,9 @@ export class GraphCanvasComponent implements AfterViewInit {
    * (as it does for `rect`) — copying "whatever transform the shape already
    * has" is correct either way.
    */
-  private applyShapeOutlineOverlay(nodeElement: Element, cssClass: string, offsetPx: number): void {
+  private applyShapeOutlineOverlay(nodeElement: Element, cssClass: string): void {
+    const outerRings = nodeElement.querySelectorAll(`:scope > .${PROGRESS_TRACE_CHILD_CLASS}:not(.${PROGRESS_TRACE_BORDER_CLASS})`).length;
+    const offsetPx = Math.max(NODE_OUTLINE_OFFSET_PX, (outerRings + 1) * NODE_PROGRESS_STACK_OFFSET_PX);
     const existing = nodeElement.querySelector<SVGGraphicsElement>(`:scope > .${cssClass}`);
     const shapeEl = this.findNodeShapeElement(nodeElement);
     const geometry = shapeEl ? this.readOffsetGeometry(shapeEl, offsetPx) : null;
@@ -3037,11 +2859,9 @@ export class GraphCanvasComponent implements AfterViewInit {
   }
 
   /**
-   * Creates, updates, or removes a node's progress trace: a `<path>` tracing
-   * its shape (offset outward by {@link NODE_PROGRESS_TRACE_OFFSET_PX}),
-   * revealed clockwise from its topmost point via `stroke-dasharray`/
-   * `stroke-dashoffset`, and one fainter ring per running child further out. The
-   * percentage and time are written by {@link applyNodeReadout}.
+   * Keep overall progress on the node border and stack child rings outside.
+   * A lone child can use the border when there is no visible overall value.
+   * The percentage and time are written by {@link applyNodeReadout}.
    *
    * Callers pass only what should be drawn (see selectVisibleNodeProgress);
    * a null `progressPercent` with no child rings removes every ring.
@@ -3049,67 +2869,60 @@ export class GraphCanvasComponent implements AfterViewInit {
   private applyProgressTraceOverlay(nodeElement: Element, progressPercent: number | null, childPercents: readonly number[]): void {
     const existingPaths = Array.from(nodeElement.querySelectorAll<SVGPathElement>(`:scope > .${PROGRESS_TRACE_CLASS}`));
 
+    // Only move an existing focus outline when the ring count changes.
+    const previousOuterCount = existingPaths.length - (existingPaths[0]?.classList.contains(PROGRESS_TRACE_BORDER_CLASS) ? 1 : 0);
     const hasProgress = progressPercent !== null || childPercents.length > 0;
     const shapeEl = hasProgress ? this.findNodeShapeElement(nodeElement) : null;
 
     if (!hasProgress || !shapeEl) {
       existingPaths.forEach((p) => p.remove());
+      if (previousOuterCount) this.refreshNodeOutlines(nodeElement);
       return;
     }
 
     const transform = shapeEl.getAttribute("transform");
 
-    // Gather all progress rings to render: the overall ring first, then one per running child.
-    const allPercents: { percent: number; isChild: boolean; offset: number }[] = [];
-    if (progressPercent !== null) {
-      allPercents.push({
-        percent: progressPercent,
-        isChild: false,
-        offset: NODE_PROGRESS_TRACE_OFFSET_PX,
-      });
-    }
+    // Count only visible values, after filtering zeroes and hidden child rings.
+    const values = progressPercent === null ? childPercents : [progressPercent, ...childPercents];
+    const hasBorderTrace = progressPercent !== null || values.length === 1;
+    const outerCount = hasBorderTrace ? values.length - 1 : values.length;
+    for (const obsolete of existingPaths.slice(values.length)) obsolete.remove();
 
-    childPercents.forEach((percent) => {
-      allPercents.push({
-        percent,
-        isChild: true,
-        offset: NODE_PROGRESS_TRACE_OFFSET_PX + allPercents.length * NODE_PROGRESS_STACK_OFFSET_PX,
-      });
-    });
+    for (const [index, percent] of values.entries()) {
+      const offset = (hasBorderTrace ? index : index + 1) * NODE_PROGRESS_STACK_OFFSET_PX;
+      const geometry = this.readOffsetGeometry(shapeEl, offset);
+      if (!geometry) {
+        existingPaths[index]?.remove();
+        continue;
+      }
 
-    // Ensure we have exactly allPercents.length path elements
-    const paths: SVGPathElement[] = [];
-    for (let i = 0; i < allPercents.length; i++) {
-      let path = existingPaths[i];
+      let path = existingPaths[index];
       if (!path) {
-        path = document.createElementNS(SVG_NAMESPACE, "path") as SVGPathElement;
+        path = nodeElement.ownerDocument.createElementNS(SVG_NAMESPACE, "path");
         path.classList.add(PROGRESS_TRACE_CLASS, NODE_DECORATION_CLASS);
         path.setAttribute("fill", "none");
         path.setAttribute("pointer-events", "none");
-        nodeElement.appendChild(path);
+        // A trace on the border must pass behind the corner badges.
+        const badge = nodeElement.querySelector(`:scope > .${SUBGRAPH_BADGE_CLASS}, :scope > .${NODE_BADGE_CLASS}, :scope > .${PROGRESS_BADGE_CLASS}`);
+        nodeElement.insertBefore(path, badge);
       }
-      paths.push(path);
-    }
-    // Remove excess paths
-    for (let i = allPercents.length; i < existingPaths.length; i++) {
-      existingPaths[i].remove();
-    }
-
-    // Apply values to each path
-    for (let i = 0; i < allPercents.length; i++) {
-      const config = allPercents[i];
-      const path = paths[i];
-      const geometry = this.readOffsetGeometry(shapeEl, config.offset);
-      if (!geometry) continue;
-
       if (transform) path.setAttribute("transform", transform);
       else path.removeAttribute("transform");
 
       path.setAttribute("d", buildTopStartOutlinePath(geometry));
       const pathLength = computeOutlinePerimeterLength(geometry);
       path.style.strokeDasharray = `${pathLength}`;
-      path.style.strokeDashoffset = `${pathLength * (1 - config.percent / 100)}`;
-      path.classList.toggle(PROGRESS_TRACE_CHILD_CLASS, config.isChild);
+      path.style.strokeDashoffset = `${pathLength * (1 - percent / 100)}`;
+      path.classList.toggle(PROGRESS_TRACE_BORDER_CLASS, offset === 0);
+      path.classList.toggle(PROGRESS_TRACE_CHILD_CLASS, progressPercent === null || index > 0);
+    }
+    if (previousOuterCount !== outerCount) this.refreshNodeOutlines(nodeElement);
+  }
+
+  /** Keep existing selection and live focus clear as children start and finish. */
+  private refreshNodeOutlines(nodeElement: Element): void {
+    for (const cssClass of [CURRENT_OUTLINE_CLASS, SELECTED_OUTLINE_CLASS]) {
+      if (nodeElement.querySelector(`:scope > .${cssClass}`)) this.applyShapeOutlineOverlay(nodeElement, cssClass);
     }
   }
 
@@ -3125,7 +2938,7 @@ export class GraphCanvasComponent implements AfterViewInit {
   private applyStatusClasses(): void {
     const nowMs = Date.now();
     const currentId = this.currentNodeId();
-    const suppressLivePulses = this.replayActive();
+    const suppressLivePulses = this.replayActive() || !this.activityPulses();
     const styles = this.effectiveStatusStyles();
     const stripClasses = [...this.statusClassNames(), CURRENT_NODE_CLASS, HAS_SUBGRAPH_CLASS];
 
@@ -3153,7 +2966,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       this.applySubgraphStack(element, subgraph, nodeStyle.shape, styles);
       if (node.id === currentId) {
         element.classList.add(CURRENT_NODE_CLASS);
-        this.applyShapeOutlineOverlay(element, CURRENT_OUTLINE_CLASS, NODE_OUTLINE_OFFSET_PX);
+        this.applyShapeOutlineOverlay(element, CURRENT_OUTLINE_CLASS);
       } else {
         this.removeShapeOutlineOverlay(element, CURRENT_OUTLINE_CLASS);
       }
@@ -3177,6 +2990,11 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.applyGroupTimes(nowMs);
     // Keep connection lines styled based on target node states
     this.applyEdgeStatusClasses();
+    const byId = new Map(this.activeNodes().map(node => [node.id, node]));
+    this.minimapNodes.update(rects => rects.map(rect => {
+      const node = byId.get(rect.id);
+      return node ? { ...rect, className: styles[node.status]?.className ?? "undone" } : rect;
+    }));
   }
 
   /**
@@ -3235,7 +3053,7 @@ export class GraphCanvasComponent implements AfterViewInit {
     const styles = this.effectiveStatusStyles();
     const nodes = this.activeNodes();
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-    const suppressRunningEdgeAnimation = this.replayActive();
+    const suppressRunningEdgeAnimation = this.replayActive() || !this.activityPulses();
 
     // Clean up any old edge status classes first from the flowchart link paths
     for (const edgeEl of Array.from(host.querySelectorAll(".flowchart-link"))) {
@@ -3362,14 +3180,8 @@ export class GraphCanvasComponent implements AfterViewInit {
    * Applies the `selected` class and its outline overlay to `selectedId`'s
    * node, removing both from any other node.
    *
-   * VALUE: Leaves the already-selected node's overlay untouched when called
-   * again with the same id (e.g. from `onChartMutation`, which calls this
-   * unconditionally on every mutation) — appending/removing an SVG element is
-   * a `childList` mutation the observer can't attribute to the child that
-   * moved (its `target` is the parent `.node` group, not the overlay), so an
-   * unconditional destroy-then-recreate here would re-trigger the observer on
-   * every one of its own passes: an infinite mutate → observe → mutate loop
-   * that freezes the tab.
+   * VALUE: Retain the outline when selection does not change. A fresh SVG
+   * receives the same selection immediately after the swap.
    */
   private applySelectedNodeClass(selectedId: string | null): void {
     const host = this.readRenderedGraphHost();
@@ -3385,7 +3197,7 @@ export class GraphCanvasComponent implements AfterViewInit {
     if (!selectedNode) return;
 
     selectedNode.classList.add("selected");
-    this.applyShapeOutlineOverlay(selectedNode, SELECTED_OUTLINE_CLASS, NODE_OUTLINE_OFFSET_PX);
+    this.applyShapeOutlineOverlay(selectedNode, SELECTED_OUTLINE_CLASS);
   }
 
   // ── Subgraph inline preview ───────────────────────────────────────
@@ -3399,8 +3211,7 @@ export class GraphCanvasComponent implements AfterViewInit {
    *
    * VALUE: Decoration only — it is `pointer-events: none`, cached by structure
    * hash so status/progress ticks never rebuild it, and re-injected idempotently
-   * after a structural Mermaid re-render. Never participates in selection,
-   * follow, or progress, so it cannot trigger a MutationObserver re-render storm.
+   * after a structural Mermaid re-render.
    */
   private applySubgraphPreviews(): void {
     if (!this.showSubgraphPreview()) {
@@ -3410,10 +3221,10 @@ export class GraphCanvasComponent implements AfterViewInit {
 
     const activeNodeIds = new Set(this.activeNodes().map((n) => n.id));
 
-    // Cleanup hashes for nodes that are no longer active
-    for (const nodeId of Array.from(this.subgraphStructureHashes.keys())) {
+    // Invalidate queued renders for nodes that left the graph.
+    for (const nodeId of Array.from(this.subgraphPreviews.keys())) {
       if (!activeNodeIds.has(nodeId)) {
-        this.subgraphStructureHashes.delete(nodeId);
+        this.subgraphPreviews.delete(nodeId);
       }
     }
 
@@ -3421,20 +3232,16 @@ export class GraphCanvasComponent implements AfterViewInit {
       const element = this.findNodeElement(node.id);
       const label = element?.querySelector(".nodeLabel") ?? element?.querySelector("span");
       if (!element || !label) {
-        this.subgraphStructureHashes.delete(node.id);
+        this.subgraphPreviews.delete(node.id);
         continue;
       }
 
       const graph = this.resolveSubgraph(node);
       if (!graph) {
         label.querySelector(".task-graph-node-subgraph-preview")?.remove();
-        this.subgraphStructureHashes.delete(node.id);
+        this.subgraphPreviews.delete(node.id);
         continue;
       }
-
-      const structHash = hashPreviewStructure(graph);
-      const statusHash = hashPreviewStatuses(graph);
-      const combinedHash = `${structHash}::${statusHash}`;
 
       let wrap = label.querySelector(".task-graph-node-subgraph-preview") as HTMLElement;
       if (!wrap) {
@@ -3443,24 +3250,29 @@ export class GraphCanvasComponent implements AfterViewInit {
         label.append(wrap);
       }
 
-      // If the structure or status changed, we render/update
-      const lastHash = this.subgraphStructureHashes.get(node.id);
-      if (lastHash !== combinedHash) {
-        this.subgraphStructureHashes.set(node.id, combinedHash);
-        this.renderSubgraphMermaid(node.id, graph, wrap);
+      const hash = hashPreviewStructure(graph);
+      const current = this.subgraphPreviews.get(node.id);
+      if (current && current.hash === hash) {
+        current.graph = graph;
+        this.applySubgraphStatusClasses(graph, wrap);
+      } else {
+        const preview = { hash, graph };
+        this.subgraphPreviews.set(node.id, preview);
+        this.renderSubgraphMermaid(node.id, preview, wrap);
       }
     }
   }
 
   /** Strip every injected subgraph thumbnail (toggle off). */
   private removeSubgraphPreviews(): void {
-    this.subgraphStructureHashes.clear();
+    this.subgraphPreviews.clear();
     for (const preview of Array.from(this.readRenderedGraphHost()?.querySelectorAll(".task-graph-node-subgraph-preview") ?? [])) {
       preview.remove();
     }
   }
 
-  private renderSubgraphMermaid(nodeId: string, graph: MermaidRuntime.Graph, wrap: HTMLElement): void {
+  private renderSubgraphMermaid(nodeId: string, preview: InlinePreview, wrap: HTMLElement): void {
+    const graph = preview.graph;
     const aliasByNodeId = new Map<string, string>();
     graph.nodes.forEach((node, index) => aliasByNodeId.set(node.id, `n${index}`));
 
@@ -3497,9 +3309,9 @@ export class GraphCanvasComponent implements AfterViewInit {
       .render(renderId, source)
       .then((result: { svg: string }) => {
         // Check if this node is still active and this render is still the current hash
-        if (this.subgraphStructureHashes.has(nodeId)) {
+        if (this.subgraphPreviews.get(nodeId) === preview && wrap.isConnected) {
           wrap.innerHTML = `<div class="gp-simple-root">${result.svg}</div>`;
-          this.applySubgraphStatusClasses(nodeId, graph, aliasByNodeId, wrap);
+          this.applySubgraphStatusClasses(preview.graph, wrap);
         }
       })
       .catch((err: unknown) => {
@@ -3507,22 +3319,18 @@ export class GraphCanvasComponent implements AfterViewInit {
       });
   }
 
-  private applySubgraphStatusClasses(nodeId: string, graph: MermaidRuntime.Graph, aliasByNodeId: Map<string, string>, wrap: HTMLElement): void {
+  private applySubgraphStatusClasses(graph: MermaidRuntime.Graph, wrap: HTMLElement): void {
     const styles = this.effectiveStatusStyles();
-    for (const node of graph.nodes) {
-      const alias = aliasByNodeId.get(node.id);
-      if (!alias) continue;
-      const element = wrap.querySelector(`.node[id^="${alias}-"]`);
-      if (!element) continue;
-
-      const statusClassNames = Object.values(styles)
-        .filter((s): s is NonNullable<typeof s> => !!s)
-        .map((s) => s.className);
-      element.classList.remove(...statusClassNames);
-
+    graph.nodes.forEach((node, index) => {
+      // Mermaid may prepend its unique render id to flowchart-n0-0.
+      const element = wrap.querySelector('.node[id*="flowchart-n' + index + '-"]');
+      if (!element) return;
+      const previous = element.getAttribute("data-mr-status");
+      if (previous) element.classList.remove(previous);
       const statusClass = resolvePreviewStatusClass(node.status, styles);
       if (statusClass) element.classList.add(statusClass);
-    }
+      element.setAttribute("data-mr-status", statusClass ?? "");
+    });
   }
 
   // ── Subgraph navigation ─────────────────────────────────────────
@@ -3535,12 +3343,10 @@ export class GraphCanvasComponent implements AfterViewInit {
 
   /** Drill into a node's subgraph, pushing one level onto the stack. */
   enterSubgraph(node: MermaidRuntime.Node): void {
-    const graph = this.resolveSubgraph(node);
-    if (!graph) return;
+    if (!this.resolveSubgraph(node)) return;
     const frame: GraphFrame = {
       nodeId: node.id,
       label: node.subgraphLabel ?? node.title,
-      graph,
     };
     const next = [...this.graphStack(), frame];
     this.graphStack.set(next);
@@ -3578,7 +3384,7 @@ export class GraphCanvasComponent implements AfterViewInit {
   private onNavigated(stack: GraphFrame[], direction: "enter" | "leave"): void {
     this.internalSelectedNodeId.set(null);
     this.internalContextMenuTarget.set(null);
-    this.hasFitInitialView = false;
+    this.pendingHostPath = null;
     const top = stack[stack.length - 1] ?? null;
     const path = stack.map((frame) => frame.nodeId);
     const event: SubgraphNavEvent = {
@@ -3591,39 +3397,40 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.graphPathChange.emit(path);
   }
 
-  /**
-   * Rebuild the navigation stack to match a host-supplied node-id path.
-   *
-   * PURPOSE: Let the host restore subgraph depth from browser history without the
-   * viewer and the URL fighting each other.
-   *
-   * VALUE: A no-op when the stack already matches (so the echo from our own
-   * {@link graphPathChange} never loops), and it walks the chain from the root
-   * input, resolving each level — so deep links and back/forward land exactly
-   * where the user left off.
-   */
-  private reconcileStackToPath(desired: readonly string[]): void {
-    const current = untracked(() => this.graphStack()).map((frame) => frame.nodeId);
-    if (this.samePath(current, desired)) return;
+  private lastHostPath: readonly string[] | null = null;
+  private pendingHostPath: readonly string[] | null = null;
 
+  /** Keep local navigation until the host explicitly supplies a different path.
+   * An unresolved host path can be retried when asynchronous child data arrives.
+   */
+  private reconcileStackToPath(path: readonly string[]): void {
+    const current = this.graphStack();
+    if (path !== this.lastHostPath) {
+      this.pendingHostPath = path;
+      this.lastHostPath = path;
+    }
+    const desired = this.pendingHostPath ?? current.map(frame => frame.nodeId);
     const frames: GraphFrame[] = [];
-    let nodes = untracked(() => this.nodes());
+    let nodes = this.nodes();
     for (const nodeId of desired) {
       const node = nodes.find((candidate) => candidate.id === nodeId);
       if (!node) break;
       const graph = this.resolveSubgraph(node);
       if (!graph) break;
-      frames.push({ nodeId, label: node.subgraphLabel ?? node.title, graph });
+      frames.push({ nodeId, label: node.subgraphLabel ?? node.title });
       nodes = graph.nodes;
     }
+    if (frames.length === desired.length) this.pendingHostPath = null;
+    const selected = untracked(this.internalSelectedNodeId);
+    const target = untracked(this.internalContextMenuTarget);
+    if (selected && !nodes.some(node => node.id === selected)) this.internalSelectedNodeId.set(null);
+    if (target && !nodes.some(node => node.id === target.id)) this.internalContextMenuTarget.set(null);
+    if (frames.length === current.length && frames.every((frame, index) =>
+      frame.nodeId === current[index].nodeId && frame.label === current[index].label)) return;
+
     this.graphStack.set(frames);
     this.internalSelectedNodeId.set(null);
-    this.hasFitInitialView = false;
-  }
-
-  /** Shallow ordered equality for two node-id paths. */
-  private samePath(a: readonly string[], b: readonly string[]): boolean {
-    return a.length === b.length && a.every((value, index) => value === b[index]);
+    this.internalContextMenuTarget.set(null);
   }
 
   /**
