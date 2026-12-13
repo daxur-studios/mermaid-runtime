@@ -92,19 +92,22 @@ test('Trip remembers each manual view and discards both on a fresh run', async (
     generation = await waitForStableGraph(page, generation);
   };
   await page.getByTitle('Zoom out').click();
+  await expect.poll(transform).not.toBe(original);
+  const zoomed = await transform();
   const viewport = page.locator('.graph-camera__viewport');
   const box = (await viewport.boundingBox())!;
   await page.mouse.move(box.x + 50, box.y + 90);
   await page.mouse.down();
   await page.mouse.move(box.x + 95, box.y + 70, { steps: 4 });
   await page.mouse.up();
+  await expect.poll(transform).not.toBe(zoomed);
   const parent = await transform();
-  expect(parent).not.toBe(original);
   await enter();
   const childFit = await transform();
   await page.getByTitle('Zoom in').click();
+  // The click can resolve before Angular writes the new transform to the scene.
+  await expect.poll(transform).not.toBe(childFit);
   const child = await transform();
-  expect(child).not.toBe(childFit);
   await page.getByRole('navigation', { name: 'Subgraph path' }).getByRole('button').first().click();
   generation = await waitForStableGraph(page, generation);
   await expect.poll(transform).toBe(parent);

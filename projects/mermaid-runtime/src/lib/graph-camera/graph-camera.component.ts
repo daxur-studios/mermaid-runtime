@@ -41,6 +41,13 @@ export interface GraphRect {
   height: number;
 }
 
+/** Bounds for an automatic or manual framing request in scene coordinates. */
+interface FrameOptions {
+  maxScale?: number;
+  minScale?: number;
+  animate?: boolean;
+}
+
 /** Lowest allowed camera zoom; stops the scene shrinking to an unreadable dot. */
 const MIN_CAMERA_ZOOM = 0.1;
 
@@ -176,8 +183,8 @@ export class GraphCameraComponent implements AfterViewInit {
   private activePointerId: number | null = null;
   private animationFrameId: number | null = null;
 
-  /** A fitted overview stays fitted across a resize until a manual gesture or follow takes over. */
-  private fittingOverview = false;
+  /** Refit overviews on resize. Only manual framing can become a bookmark. */
+  private viewMode: "fit" | "manual" | "follow" = "manual";
   /** A fitted, very large scene must remain reachable after zooming in. */
   private minimumZoom = MIN_CAMERA_ZOOM;
 
@@ -188,7 +195,7 @@ export class GraphCameraComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     const observer = new ResizeObserver(() => {
-      if (this.fittingOverview) this.fitAll({ animate: false });
+      if (this.viewMode === "fit") this.fitAll({ animate: false });
     });
     observer.observe(this.viewportRef().nativeElement);
     this.destroyRef.onDestroy(() => observer.disconnect());
@@ -197,7 +204,7 @@ export class GraphCameraComponent implements AfterViewInit {
   protected onWheel(event: WheelEvent): void {
     event.preventDefault();
     this.cancelCameraAnimation();
-    this.fittingOverview = false;
+    this.viewMode = "manual";
     this.userInteract.emit();
 
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
@@ -274,7 +281,7 @@ export class GraphCameraComponent implements AfterViewInit {
    * without faking wheel/pan input through the DOM.
    */
   setCameraState(state: GraphCameraState, options?: { animate?: boolean }): void {
-    this.fittingOverview = false;
+    this.viewMode = "manual";
     const next: GraphCameraState = {
       x: state.x,
       y: state.y,
@@ -293,7 +300,7 @@ export class GraphCameraComponent implements AfterViewInit {
   /** Read a portable manual view. A fitted overview should simply fit again on return. */
   readView(): MermaidRuntime.GraphView | null {
     const bounds = this.measureContentRect();
-    if (this.fittingOverview || !bounds) return null;
+    if (this.viewMode !== "manual" || !bounds) return null;
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
     const camera = this.camera();
     if (!viewport.width || !viewport.height || isGraphOutOfView(bounds, camera, viewport)) return null;
@@ -325,7 +332,7 @@ export class GraphCameraComponent implements AfterViewInit {
   fitAll(options?: { animate?: boolean }): void {
     const naturalRect = this.measureContentRect();
     if (naturalRect) this.frameRect(naturalRect, options);
-    this.fittingOverview = true;
+    this.viewMode = "fit";
   }
 
   /**
@@ -345,7 +352,7 @@ export class GraphCameraComponent implements AfterViewInit {
    * should move the camera to a spot, not also re-fit the view around it.
    */
   centerOn(point: { x: number; y: number }, options?: { animate?: boolean }): void {
-    this.fittingOverview = false;
+    this.viewMode = "manual";
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
     if (viewport.width === 0 || viewport.height === 0) return;
 
@@ -369,15 +376,21 @@ export class GraphCameraComponent implements AfterViewInit {
    * `maxScale` lets callers cap zoom-in (e.g. a single-node floor for follow).
    */
   frameRect(rect: GraphRect, options?: { maxScale?: number; animate?: boolean }): void {
-    this.fittingOverview = false;
-    if (rect.width <= 0 || rect.height <= 0) return;
+    this.applyFrame(rect, options, "manual");
+  }
+
+  private applyFrame(rect: GraphRect, options: FrameOptions | undefined, mode: "manual" | "follow"): boolean {
+    if (rect.width <= 0 || rect.height <= 0) return false;
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
-    if (viewport.width === 0 || viewport.height === 0) return;
+    if (viewport.width === 0 || viewport.height === 0) return false;
 
     const maxScale = clamp(options?.maxScale ?? MAX_CAMERA_ZOOM, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM);
     // A long workflow can require less than the usual 10% wheel-zoom floor.
     const scale = Math.min(viewport.width / rect.width * FRAME_PADDING_FACTOR,
       viewport.height / rect.height * FRAME_PADDING_FACTOR, maxScale);
+    // Decline a crowded group before moving the camera or changing its wheel limits.
+    if (scale < (options?.minScale ?? 0)) return false;
+    this.viewMode = mode;
     this.minimumZoom = Math.min(scale, MIN_CAMERA_ZOOM);
     const target: GraphCameraState = {
       x: viewport.width / 2 - (rect.x + rect.width / 2) * scale,
@@ -391,6 +404,7 @@ export class GraphCameraComponent implements AfterViewInit {
     } else {
       this.animateCameraTo(target);
     }
+    return true;
   }
 
   /**
@@ -439,10 +453,16 @@ export class GraphCameraComponent implements AfterViewInit {
     if (rect) this.frameRect(rect, options);
   }
 
+  /** Follow a group without bookmarking it. Below minScale, leave the camera untouched and return false. */
+  followElements(elements: Iterable<Element>, options?: FrameOptions): boolean {
+    const rect = this.measureElementsRect(elements);
+    return !!rect && this.applyFrame(rect, options, "follow");
+  }
+
   private beginPan(event: PointerEvent): void {
     this.cancelCameraAnimation();
     this.isPanning.set(true);
-    this.fittingOverview = false;
+    this.viewMode = "manual";
     this.userInteract.emit();
     // Drop any text selection started in the few px before the pan threshold.
     window.getSelection()?.removeAllRanges();
@@ -451,7 +471,7 @@ export class GraphCameraComponent implements AfterViewInit {
 
   private zoomFromCenter(factor: number): void {
     this.cancelCameraAnimation();
-    this.fittingOverview = false;
+    this.viewMode = "manual";
     this.userInteract.emit();
     const viewport = this.viewportRef().nativeElement.getBoundingClientRect();
     this.zoomAtPoint(factor, viewport.width / 2, viewport.height / 2);

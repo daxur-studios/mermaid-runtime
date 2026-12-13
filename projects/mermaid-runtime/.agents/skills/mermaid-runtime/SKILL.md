@@ -106,6 +106,7 @@ The all-in-one: canvas + optional inspector. Key inputs (all optional except `no
 - `[progressRings]` (`'active'` default), `[childProgressRings]`, `[showTimes]`.
 - `[rootLabel]`, `[showBreadcrumb]`, `[showSubgraphPreview]`, `[showMinimap]`.
 - `[subgraphResolver]`, `[path]`, `[followExecution]`, `[banner]`, `[mermaidConfig]`.
+- With `[followExecution]="true"`, add `[followParallel]="true"` (default false) to frame concurrent running steps on the displayed level. When they would shrink below near zoom, the camera keeps the current or a running step in focus and counts the others if the banner is free. Pan or zoom pauses follow. Choose **Re-center on running** to resume.
 - `[showSubgraphStack]` (true by default) draws stacked cards for rectangular drillable nodes.
 - `[replayActive]` (false by default), `[replayEvent]`, `[activityPulses]` (true by default), `[farZoomScale]`, `[farLabel]`.
 

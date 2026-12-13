@@ -138,6 +138,7 @@ export class SubgraphsPage {
   protected readonly hasChildProgress = computed(() =>
     this.scenario() === 'progress' && !!this.graph().nodes[0]?.activeChildNodeProgresses?.length,
   );
+  protected readonly follow = signal(false);
   protected readonly showSubgraphStack = signal(true);
   protected readonly showSubgraphPreview = signal(false);
   protected readonly direction = signal<'TD' | 'LR'>('TD');

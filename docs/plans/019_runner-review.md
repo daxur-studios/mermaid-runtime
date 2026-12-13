@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. Completed layers now dim during progress. The optional [dark front](#front-card) now leaves every active layer visible through completion. Full title wrapping selected. Overall and child progress verified locally in the [comparison](../engineering-records/019_runner-review.md#2026-12-12--child-progress-rings). The runner fixes, per-path view memory, synthetic activity cards, long-title comparison and three narrated walkthroughs passed local checks. Live browser capture and automatic camera links are still proposed. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
+Status: In progress. [Trip now trials adaptive previews](../engineering-records/019_runner-review.md#2026-12-13--trip-preview-trial) with simulated parallel steps and a [local Playwright check](../engineering-records/019_runner-review.md#2026-12-12--local-browser-check). The runner fixes, per-path view memory, title wrapping, stack and progress changes, [camera links and parallel follow](../engineering-records/019_runner-review.md#2026-12-12--camera-links-and-parallel-follow) and narrated walkthroughs passed local checks. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -32,7 +32,7 @@ Status: In progress. Completed layers now dim during progress. The optional [dar
 
 ## 2. Keep the user's place
 
-Existing inputs and outputs cover the path. The inner camera supports transforms. A host using the viewer needs a supported way to read and restore them after a render. Three options are open.
+Existing inputs and outputs cover the path. The viewer now lets hosts read and restore a manual view after rendering. These were the alternatives.
 
 | Option | How | Cost | Gives up |
 | --- | --- | --- | --- |
@@ -43,9 +43,9 @@ Existing inputs and outputs cover the path. The inner camera supports transforms
 **Selected B for local implementation.** Keep current defaults for existing consumers. Save the view before leaving. Fit a new flow or unseen child once after layout settles. Restore a known view on return, including breadcrumb jumps. Refit if bounds changed enough to hide the graph. Keep Pause or Resume in place. Treat a new execution separately from a status update.
 
 - [x] Unit-test repeated IDs under different parents, eviction, invalid transforms, resized viewport and late path data. Test manual pan, zoom, return and reset in Trip and nested breadcrumb jumps on the Subgraphs page.
-- [ ] Check browser Back and Forward and manual framing after resizing while away from the level.
-- [ ] Offer URL support in the demo host. Encode a version, safe graph key, path segments, direction, normalized centre and clamped zoom. Push history on navigation, replace after manual movement settles, preserve unrelated parameters and skip automatic follow ticks. Reject stale or malformed views. Omit run data and sensitive labels.
-- [ ] When following, frame concurrent waits together if readable. Otherwise keep a stable focus with a count of other active steps. A manual gesture pauses follow until resumed.
+- [x] Check browser Back and Forward and manual framing after resizing while away from the level.
+- [x] Offer URL support in the demo host. Encode a version, safe graph key, path segments, direction, normalized centre and clamped zoom. Push history on navigation, replace after manual movement settles, preserve unrelated parameters and skip automatic follow ticks. Reject stale or malformed views. Omit run data and sensitive labels.
+- [x] When following, frame concurrent waits together if readable. Otherwise keep a stable focus with a count of other active steps. A manual gesture pauses follow until resumed.
 
 ## 3. Show one useful run
 
@@ -76,9 +76,50 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 | Assertion | Pass or fail and short reason | Expected versus actual values and the producing step |
 
 - [x] Start with a fixed preview slot in the existing details area and synthetic frames. Show both waits when SQL and Kafka run together.
-- [ ] Compare with an anchored card and inline content using [plan 04](04_rich-node-content-options.md). Avoid reserving room on every node. Keep headed mode and capture availability independent.
-- [ ] For real sessions the host supplies sanitised snapshots per action. Accept only the latest frame for the current run, path, step and attempt. Stop capture on exit, cancellation or completion. Hide the live image and clear stale frames. Replay uses recorded evidence only.
+- [ ] Compare [live card placement](#live-card-placement) with inline content using [plan 04](04_rich-node-content-options.md). Avoid reserving room on every node. Keep headed mode and capture availability independent.
+- [x] Prove real screenshots in the existing details slot with a bounded, offline Playwright check. Keep simulated frames separate from headed mode. Exercise cancellation and out-of-order responses.
+- [ ] For production sessions the host supplies sanitised snapshots per action. Accept only the latest frame for the current run, path, step and attempt. Stop capture on exit, cancellation or completion. Hide the live image and clear stale frames. Replay uses recorded evidence only.
 - [ ] Test parallel waits, timeouts, cancellation, retry, delayed frames, keyboard navigation and narrow screens. Verify no SVG replacement on frame or status changes. Use [plan 01](01_interactive-e2e-slice.md) for interactive controls and [plan 06](06_live-run-observability-options.md) for transport alternatives.
+
+### Live card placement
+
+**Proposed, 2026-12-13.** [Review](../engineering-records/019_runner-review.md#2026-12-13--live-card-placement) · [Rendering alternatives](04_rich-node-content-options.md). The viewer should help someone watching a run connect evidence to a step. A host with an existing sidebar should be able to show the same evidence there.
+
+| Approach | How | Cost | Trade-off |
+| --- | --- | --- | --- |
+| Details only | Render a standalone activity card in the host's panel or the canvas detail slot | Low | Eyes travel between the node and the screenshot |
+| Inside the node | Reserve a thumbnail area when laying out eligible nodes | Medium | Larger graphs even when idle, tiny text at low zoom |
+| One bubble per active step | Place a fixed-size card by each node in the viewport overlay | High | Simultaneous steps compete for space and can obscure the flow |
+| One focused bubble plus optional details | Anchor the watched step and use compact indicators for other activity. Let hosts reuse the card anywhere | Medium | Comparing full previews requires opening details |
+
+**Recommendation for a demo trial.** Try [adaptive grouping](#parallel-previews) before defining a public API. Split rendering from execution. The host owns one stream per attempt and supplies content. The canvas handles positioning. A standalone Angular card or template can also render in an app's own panel without the canvas. Keep the existing details layout available.
+
+- Show the current action and frame at a readable screen size. Start beside the running step. Prefer the user's chosen active step and hold it until it finishes or the user switches. Frame arrivals never move focus.
+- Try above, below and either side. Avoid nodes, progress traces, graph controls and clipping. Prefer clear edges. Keep the last valid side during camera motion. Never move the graph to make room. Collapse to a small accessible indicator when crowded or zoomed out. Hide the bubble when the anchor leaves view. At a collapsed parent show a count with drill-down.
+- Let keyboard and pointer users switch active previews. Keep controls and history available separately. A dismissed bubble stays dismissed for the attempt. Hiding a visual must leave execution alone. On completion, clear the live image and leave any failure evidence in details.
+- Compare a single real browser step, two concurrent waits and a dense random graph. Check pan, zoom, resize, subgraph entry and return, focus retention, cancellation, stale frames, no duplicate streams and unchanged SVG identity. Test with and without a host panel.
+
+**Trial.** Open automatically in Trip when there is space. **Options → Previews near steps** lets the viewer choose details only.
+
+### Parallel previews
+
+**Proposed after a [two-step experiment](../engineering-records/019_runner-review.md#2026-12-13--parallel-previews).** Both steps keep their running colour. An outline and a single pointer identify the selected tab's node.
+
+| Approach | How | Cost | Trade-off |
+| --- | --- | --- | --- |
+| One preview | Show one step and clickable indicators on the others | Low | Can't watch two results at once |
+| Always grouped | Use one fixed tab strip for all active previews | Medium | Wastes spare space and can group distant nodes |
+| Adaptive grouping | Keep independent cards where they fit. Merge only nearby cards that compete for space | Higher, needs stable placement and focus management | A comparison may become a tab switch after a zoom |
+| Host panel | Send displaced previews to the app's existing details area | Medium, needs a host slot | Makes the relationship to the step less obvious |
+
+**Selected for the [Trip trial](../engineering-records/019_runner-review.md#2026-12-13--trip-preview-trial).** Adaptive grouping for two concurrent steps. Use the host panel when no clear anchor fits. The following are goals for wider adoption.
+
+- A step without useful evidence gets no bubble or tab. Let content suggest a preferred and minimum size in screen pixels. Preserve image aspect ratio, cap a list's height and scroll inside it, and allow a wide table to scroll horizontally.
+- Enlarging one preview gives it priority. Keep the group bounds and tab order stable while switching. Move the pointer and outline together. Use a short step label when tool names repeat. Keep scroll position per attempt.
+- Follow the camera during a gesture. Reconsider grouping once movement settles. Require extra clearance to split again. Keep a manually enlarged group together until restored. Incoming frames and new rows never trigger regrouping.
+- Avoid pointing at an unrelated node when targets separate or leave view. Prefer a labelled panel with a way back to the step. Do not pan automatically. Keep the selected tab through updates and move selection predictably when its step finishes.
+
+**Open.** Test more than two active steps, repeated tool names, wide tables, distant anchors and nested graphs before exposing this in the library. Evaluate edge crossings and user dismissal separately from node collisions.
 
 ## 4. Keep agent guidance accurate
 

@@ -1,0 +1,60 @@
+<ng-template #title let-step>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    @switch (step.type) {
+      @case ('Playwright') { <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.1m3 0h.1"/> }
+      @case ('SQL') { <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/> }
+      @default { <path d="M10 14L21 3M21 3l-6.5 18-4-8-8-4z"/> }
+    }
+  </svg>
+  {{ step.type }}
+</ng-template>
+
+<ng-template #panel let-step let-tabs="tabs" let-prefix="prefix">
+  <header>
+    @if (tabs) {
+      <div role="tablist" aria-label="Active steps" (keydown)="onTabKey($event)">
+        @for (item of steps(); track item.id) {
+          <button type="button" role="tab" [id]="prefix + item.id" [attr.aria-selected]="item.id === step.id"
+            [attr.aria-controls]="prefix + 'panel'" [tabIndex]="item.id === step.id ? 0 : -1"
+            [title]="item.title" (click)="selectStep(item.id)">
+            <ng-container [ngTemplateOutlet]="title" [ngTemplateOutletContext]="{ $implicit: item }" />
+          </button>
+        }
+      </div>
+    } @else {
+      <strong><ng-container [ngTemplateOutlet]="title" [ngTemplateOutletContext]="{ $implicit: step }" /></strong>
+    }
+    <button #sizeButton [attr.data-step]="step.id" class="expand" type="button" (click)="modal() ? zoom.close() : toggleSize(step)"
+      [title]="expanded() || modal() ? 'Restore preview' : 'Enlarge ' + step.type + ' preview'">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="expanded() || modal() ? 'M10 4v6H4M14 4v6h6M20 14h-6v6M10 20v-6H4' : 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6'"/>
+      </svg>
+    </button>
+  </header>
+  @for (current of [step]; track current.id) {
+    <div #body class="body" tabindex="0" [attr.role]="tabs ? 'tabpanel' : null"
+      [attr.id]="tabs ? prefix + 'panel' : null" [attr.aria-labelledby]="tabs ? prefix + current.id : null"
+      [attr.data-step]="current.id" (scroll)="rememberScroll(current.id, body)">
+      <ng-container [ngTemplateOutlet]="content()" [ngTemplateOutletContext]="{ $implicit: current }" />
+    </div>
+  }
+</ng-template>
+
+@if (!modal()) {
+  @if (highlight(); as node) {
+    <span class="highlight" [style.left.px]="node.x" [style.top.px]="node.y"
+      [style.width.px]="node.width" [style.height.px]="node.height"></span>
+  }
+  @for (card of cards(); track card.id) {
+    <section class="bubble" [attr.aria-label]="card.step.type + ' preview'" [attr.data-target]="card.step.id"
+      [style.left.px]="card.box.x" [style.top.px]="card.box.y" [style.width.px]="card.box.width" [style.height.px]="card.box.height">
+      <span class="pointer" [attr.data-side]="card.box.side" [style.--offset]="card.offset + 'px'"></span>
+      <ng-container [ngTemplateOutlet]="panel" [ngTemplateOutletContext]="{ $implicit: card.step, tabs: shared(), prefix: 'bubble-' }" />
+    </section>
+  }
+}
+<dialog #zoom class="bubble" aria-label="Enlarged preview" (close)="closeDialog()">
+  @if (modal() && selected(); as step) {
+    <ng-container [ngTemplateOutlet]="panel" [ngTemplateOutletContext]="{ $implicit: step, tabs: steps().length > 1, prefix: 'zoom-' }" />
+  }
+</dialog>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Trip entry</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f5f7ff; color: #1b2851; font: 24px/1.25 system-ui }
+  header { display: flex; align-items: center; gap: 14px; padding: 18px 28px; background: #e0e6ff; font-weight: 650 }
+  svg { color: #5548c8 }
+  main { padding: 22px 28px }
+  label, small { display: block; color: #505f85; font-size: 21px; margin-bottom: 8px }
+  input, button { border-radius: 10px; padding: 11px 16px; font: inherit }
+  input { width: 100%; color: inherit; border: 2px solid #c4cde8; background: white }
+  input:focus { outline: 3px solid #6753e2 }
+  button { margin-top: 20px; background: #5548c8; color: white; border: 0; font-weight: 600 }
+  button:disabled { background: #dce1f2; color: #657093 }
+  strong { display: block; margin: 8px 0 24px; color: #087256; font-size: 30px }
+</style>
+<header>
+  <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3">
+    <circle cx="6" cy="28" r="4"/><circle cx="30" cy="8" r="4"/>
+    <path d="M10 28h14a5 5 0 0 0 0-10H12a5 5 0 0 1 0-10h14"/>
+  </svg>
+  Trip entry
+</header>
+<main>
+  <form>
+    <label for="depot">Departure depot</label>
+    <input id="depot" placeholder="Enter a depot" required autocomplete="off">
+    <button disabled>Check route</button>
+  </form>
+  <section hidden>
+    <strong role="status">Route available</strong>
+    <small>Departure depot</small>
+    <span></span>
+  </section>
+</main>
+<script>
+  const form = document.querySelector('form');
+  const input = document.querySelector('input');
+  input.oninput = () => document.querySelector('button').disabled = !input.value;
+  form.onsubmit = event => {
+    event.preventDefault();
+    form.hidden = true;
+    document.querySelector('span').textContent = input.value;
+    document.querySelector('section').hidden = false;
+  };
+</script>
+</html>

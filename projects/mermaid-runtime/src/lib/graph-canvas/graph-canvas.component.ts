@@ -24,7 +24,7 @@ import { GraphBannerComponent } from "../graph-banner/graph-banner.component";
 import { pickBannerMessage, type BannerMessage, type HostBannerMessage } from "../graph-banner/banner-message.utils";
 import { isGraphOutOfView } from "../graph-camera/camera-visibility.utils";
 import { computeFarLayout } from "./far-layout.utils";
-import { DEFAULT_FAR_ZOOM_SCALE, nextZoomBand, resolveFarLabel, shortenNodeName, type ZoomBand } from "./far-zoom.utils";
+import { DEFAULT_FAR_ZOOM_SCALE, FAR_ZOOM_EXIT_FACTOR, nextZoomBand, resolveFarLabel, shortenNodeName, type ZoomBand } from "./far-zoom.utils";
 import { formatDurationMs, getLiveNodeTimeMs, measureGroupTimeMs, summariseRun, type RunSettledEvent, type RunState } from "./run-summary.utils";
 import { computeSubgraphStackCards, computeSubgraphStackReservedHeight } from "./subgraph-stack.utils";
 
@@ -859,11 +859,14 @@ export class GraphCanvasComponent implements AfterViewInit {
   readonly viewKey = input<string | null>(null);
 
   /**
-   * When true, the camera keeps the running ("green") nodes framed as the run
+   * When true, the camera follows the active step as the run
    * progresses. A manual pan/zoom pauses it until the host re-enables follow or
    * the user clicks the re-center chip.
    */
   readonly followExecution = input<boolean>(false);
+
+  /** With followExecution, frame concurrent steps together while their labels remain readable. */
+  readonly followParallel = input<boolean>(false);
 
   /** Emits the real node id when a node is clicked. */
   readonly nodeSelected = output<string>();
@@ -1174,6 +1177,10 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   private readonly outOfViewPrompt = signal(false);
 
+  /** Count other active steps only when the whole set would shrink below near zoom. */
+  private readonly otherRunning = signal(0);
+  private parallelAnchor: string | null = null;
+
   /** The one message the top-centre banner shows now, or null. */
   protected readonly bannerMessage = computed<BannerMessage | null>(() =>
     pickBannerMessage({
@@ -1182,7 +1189,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       hostMessage: this.banner(),
       outOfView: this.outOfViewPrompt(),
       followPaused: this.followExecution() && this.followPaused(),
-    }),
+    }) ?? this.parallelHint(),
   );
 
   /** The settled run, kept as a small pill after the banner has gone; null while a run is in progress. */
@@ -1375,6 +1382,10 @@ export class GraphCanvasComponent implements AfterViewInit {
       this.followPaused();
       this.currentNodeId();
       this.runningKey();
+      if (this.followParallel()) {
+        this.viewportSize();
+        this.farZoomScale();
+      }
       this.scheduleFollow();
     });
 
@@ -2061,6 +2072,7 @@ export class GraphCanvasComponent implements AfterViewInit {
 
     // A structural re-render produces fresh, class-less nodes; re-apply status
     // (which also shrinks stacked subgraph front cards before outlines/rings read them).
+    this.clearParallelFocus();
     this.applyStatusClasses();
     this.applySelectedNodeClass(this.highlightedNodeId());
     this.applySubgraphPreviews();
@@ -2347,7 +2359,8 @@ export class GraphCanvasComponent implements AfterViewInit {
 
   /** Banner button handler: brings the graph back, resumes follow, or hides a result. */
   protected onBannerActivated(message: BannerMessage): void {
-    if (message.action === "fit") this.fitAll();
+    if (message.id === "parallel-running") this.otherRunning.set(0);
+    else if (message.action === "fit") this.fitAll();
     else if (message.action === "resume-follow") this.resumeFollow();
     else this.runResultVisible.set(false);
   }
@@ -2365,6 +2378,7 @@ export class GraphCanvasComponent implements AfterViewInit {
   private scheduleFollow(): void {
     if (this.followExecution() && !this.lastFollowOn) this.followPaused.set(false);
     this.lastFollowOn = this.followExecution();
+    if (!this.followActive() || !this.followParallel()) this.clearParallelFocus();
     if (this.followActive()) this.requestFrameActiveNode();
   }
 
@@ -2384,29 +2398,59 @@ export class GraphCanvasComponent implements AfterViewInit {
     });
   }
 
-  /**
-   * Move the camera to the active node (plus its 1-hop neighbours, so the
-   * previous/upcoming nodes stay visible). Measures the live render: the layout
-   * is stable, so even a node from the outgoing SVG yields the right position.
-   */
+  /** A lower priority hint than results, host messages and recovery actions. */
+  private parallelHint(): BannerMessage | null {
+    const count = this.otherRunning();
+    if (!count || !this.followActive() || !this.followParallel()) return null;
+    return { id: "parallel-running", kind: "info", action: "dismiss",
+      text: count === 1 ? "1 other step running" : `${count} other steps running` };
+  }
+
+  private clearParallelFocus(): void {
+    this.parallelAnchor = null;
+    this.otherRunning.set(0);
+  }
+
+  /** Keep normal one-hop context for a single step. Prefer readable running steps over neighbours. */
   private frameActiveNode(options?: { animate?: boolean }): void {
     if (!this.followActive()) return;
     const focusId = this.activeFocusId();
-    if (!focusId) return;
-
-    const ids = new Set<string>([focusId]);
-    for (const neighbour of this.buildNeighbourMap().get(focusId) ?? []) ids.add(neighbour);
-
-    const elements: Element[] = [];
-    for (const id of ids) {
-      const element = this.findNodeElement(id);
-      if (element) elements.push(element);
+    if (!focusId) {
+      this.clearParallelFocus();
+      return;
     }
-    if (elements.length === 0) return;
-    this.cameraRef().frameElements(elements, {
-      maxScale: FOLLOW_MAX_ZOOM,
-      animate: options?.animate,
-    });
+    const camera = this.cameraRef();
+    const frame = { maxScale: FOLLOW_MAX_ZOOM, animate: options?.animate };
+    const running = this.followParallel() ? this.activeNodes().filter(node => node.status === "running") : [];
+    if (running.length > 1) {
+      const ids = new Set(running.map(node => node.id));
+      ids.add(focusId);
+      const anchor = this.currentNodeId() === focusId ? focusId
+        : this.parallelAnchor && ids.has(this.parallelAnchor) ? this.parallelAnchor : focusId;
+      this.parallelAnchor = anchor;
+      // Scan the rendered links once, even when hundreds of steps run in parallel.
+      const elements = new Map<string, Element>();
+      for (const link of Array.from(this.readRenderedGraphHost()?.querySelectorAll("a") ?? [])) {
+        const id = this.readNodeIdFromLink(link);
+        if (!id || !ids.has(id)) continue;
+        const element = link.querySelector(".node") ?? link.closest(".node");
+        if (element) elements.set(id, element);
+      }
+      const minScale = (this.farZoomScale() ?? DEFAULT_FAR_ZOOM_SCALE) * FAR_ZOOM_EXIT_FACTOR;
+      if (elements.size === ids.size && camera.followElements(elements.values(), { ...frame, minScale })) {
+        this.otherRunning.set(0);
+        return;
+      }
+      const primary = elements.get(anchor);
+      if (primary && camera.followElements([primary], frame)) {
+        this.otherRunning.set(ids.size - 1);
+        return;
+      }
+    }
+    this.clearParallelFocus();
+    const ids = new Set<string>([focusId, ...(this.buildNeighbourMap().get(focusId) ?? [])]);
+    const elements = Array.from(ids, id => this.findNodeElement(id)).filter((node): node is Element => !!node);
+    camera.followElements(elements, frame);
   }
 
   /** The node the camera should follow: the live focus, else a running node. */

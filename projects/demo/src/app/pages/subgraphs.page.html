@@ -43,6 +43,10 @@
           <input type="checkbox" [checked]="showSubgraphPreview()" (change)="onPreviewToggle($event)" />
           <span>Inline preview</span>
         </label>
+        <label class="control control--check">
+          <input #followToggle type="checkbox" [checked]="follow()" (change)="follow.set(followToggle.checked)" />
+          <span>Follow execution</span>
+        </label>
         <label class="control">
           <span>Direction</span>
           <select aria-label="Direction" [value]="direction()" (change)="onDirectionChange($event)">
@@ -73,6 +77,8 @@
       [transitions]="graph().transitions ?? null"
       [groups]="graph().groups ?? null"
       [showInspector]="true"
+      [followExecution]="follow()"
+      [followParallel]="true"
       [showSubgraphStack]="showSubgraphStack()"
       [showSubgraphPreview]="showSubgraphPreview()"
       [(direction)]="direction"

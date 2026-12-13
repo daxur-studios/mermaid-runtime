@@ -72,6 +72,7 @@ imports: [TaskGraphComponent]
 - Bind replay state to `[replayActive]` (default false) and the current event to `[replayEvent]`. This suppresses live pulses, result notifications and `runSettled` during playback. Restore live nodes when leaving replay. To mute live animation alone use `[activityPulses]="false"` on either viewer.
 - By default each new structural SVG fits after the swap. Status updates retain manual framing. Avoid scheduling another Fit on every render.
 - Optional on both viewers: bind `[viewKey]="run.id"` to remember manual pan and zoom separately for up to 32 paths in this viewer instance. Use a stable string across levels and ticks. Changing it clears all remembered views. Null disables memory. Active follow takes priority over restore.
+- With `[followExecution]="true"`, add `[followParallel]="true"` (default false) to frame concurrent running steps on the displayed level. When they would shrink below near zoom, the camera keeps the current or a running step in focus and counts the others if the banner is free. Pan or zoom pauses follow. Choose **Re-center on running** to resume.
 - For bookmarks, capture `canvas.readView()` before leaving (null means fit or follow). Restore the matching graph and path first. Call `canvas.restoreView(view)` once on the matching `renderSettled` event. The wrapper exposes `canvas()`. See the README for validation and lifetime.
 - Import `MermaidRuntimeConfig` from the package root for custom configuration. Both viewers use Mermaid directly and need no Markdown module.
 

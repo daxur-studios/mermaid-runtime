@@ -20,8 +20,8 @@ for known issues and [plan 019](docs/plans/019_runner-review.md) for proposed ch
 Run `npm run demo` and open [Trip E2E](http://localhost:4200/workflows/trip).
 Choose **SQL timeout**, run the simulation and double-click **Parallel synchronization**
 to see the successful message wait alongside the failed database poll. Select the poll
-to inspect the reason. The headed checkbox records a simulated setting. It never launches
-a browser. Use the [Scale lab](http://localhost:4200/workflows/scale) to compare layouts
+to inspect the reason. To see real Chromium screenshots, try the
+[local browser check](#local-browser-check). Use the [Scale lab](http://localhost:4200/workflows/scale) to compare layouts
 with up to 240 steps.
 
 ### Reproduce a generated workflow
@@ -295,6 +295,29 @@ for a lost or invalid position, during a swap or while following an active step.
 The wrapper exposes its inner viewer via `canvas()`. No URL or storage writes
 are performed by the library.
 
+**Try a camera link.** In Trip, Random or the Scale lab, enable **Options → Keep view in URL**.
+Pan or zoom, open a subflow, and copy the address. Back and Forward restore each
+level independently. Manual moves replace the current entry after a short pause.
+A fresh link opens the synthetic graph at that location without replaying the run.
+The demo validates the version, graph identity, layout and path before restoring
+the camera. See [the link format](projects/demo/src/app/demo-bookmark.ts) and
+[the host integration](projects/demo/src/app/pages/work-e2e.page.ts).
+
+**Follow simultaneous steps.** Set `[followExecution]="true" [followParallel]="true"`
+on either viewer. The second option defaults to false and only affects follow mode.
+With two or more running nodes on the displayed level, the camera frames them together
+with the explicit current node if present. The group must fit at the near-text threshold
+(0.72× with the default settings). Otherwise the camera keeps the current node or a
+stable running step in focus. The banner counts other running steps when no higher
+priority message is showing. A single running step retains its one-hop context.
+Pan or zoom to pause, then choose **Re-center on running** to resume.
+In **Subgraphs & groups**, enable **Follow execution** and resize the window to compare.
+Automatic follow positions stay out of manual bookmarks even after the last step.
+
+For direct camera use, `GraphCameraComponent.followElements(elements, options)` returns
+false without moving if the group is empty or falls below `options.minScale`.
+It also accepts `maxScale` and `animate`.
+
 ### `TaskGraphReplayComponent` — execution timeline playback
 
 Scrubs/plays through a recorded `MermaidRuntime.ExecutionEvent[]` history and reconstructs node status/progress at each point in time, so a finished run can be replayed without re-executing it:
@@ -421,12 +444,52 @@ Label paragraphs now inherit the measured font and wrapping mode to prevent
 host paragraph styles from causing overflow after rendering. For intentional
 changes use `mermaidConfig.themeCSS` so Mermaid measures them too.
 
-**Activity previews.** In Trip, choose **Preview browser step** and advance
-three ticks. The projected details panel uses synthetic data. The browser card
-disappears when that action ends. With **Headed Playwright** enabled it also
-appears during simulation. Parallel SQL and Kafka waits each get a row. A real
-host owns browser capture, redaction, correlation with the active attempt and
-cleanup. The viewer never starts a browser or connects to a service.
+**Activity previews.** In Trip, choose **Preview parallel steps** in Step details.
+This opens a paused example with a simulated Playwright check alongside a SQL
+poll. Enlarge a card or zoom out to try tabs. Arrow keys switch the pointer and
+outline between steps. Scroll the SQL list and restore the card. **Advance tick**
+twice to finish both checks. **Reset** restores the ordinary Kafka and SQL pair.
+
+For one simulated check, choose **Preview browser step**, open **Feature readiness**
+and advance three ticks. **Show simulated frames** enables browser previews during
+playback. Collapse the group, pan the steps out of view or turn off **Options →
+Previews near steps** to use Step details. When an enlarged preview cannot fit
+beside a node it opens in a dialog. Press Escape to return. These are demo features
+using the canvas overlay and details slots. They add no library inputs.
+
+### Local browser check
+
+With the demo open and Playwright Chromium available locally, run this in another
+terminal. Pass the exact local origin if you use a different host or port.
+
+```sh
+npm run demo:browser
+# Example for a demo using a different port
+npm run demo:browser -- http://127.0.0.1:4201
+```
+
+Open the Trip URL printed by the helper. Double-click **Feature readiness** to
+see **Check legacy UI** beside the preview, or stay on the overview. In Step
+details, choose **Run live check**. **Headed Playwright** opens a visible Chromium
+window. Screenshots work in both modes. The first three steps are simulated.
+Only the fourth step runs in Playwright. It checks the empty form, fills a depot,
+then verifies the route. The simulation pauses after the check.
+
+The [local helper](scripts/trip-browser.cjs) allows one check at a time on an
+ephemeral loopback port. It accepts only the configured local demo origin. The
+browser uses an offline [sample form](scripts/trip-entry.html) and fixed data.
+No user-entered values, target URLs or browser profiles are sent to it. Close the
+terminal with Ctrl+C when finished. Restarting the helper prints a fresh link.
+
+The [demo host](projects/demo/src/app/trip-browser-preview.ts) keeps only the
+latest action screenshot. A stale frame stops the preview after five seconds.
+Opening the running readiness group or changing where previews appear keeps the
+same stream. Cancellation, Reset or leaving readiness closes it. Each attempt
+owns a fresh connection. Switching
+between live and simulated runs never replays live images. A production host
+must redact sensitive content before sending screenshots and correlate each
+stream with its run, path, step and attempt. The library has no browser service
+or Playwright dependency.
 
 ### Built-in node overlays
 

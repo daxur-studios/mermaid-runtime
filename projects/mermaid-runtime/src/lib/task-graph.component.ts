@@ -234,10 +234,13 @@ export class TaskGraphComponent {
   readonly viewKey = input<string | null>(null);
 
   /**
-   * When true, the camera keeps the running ("green") nodes framed as the run
+   * When true, the camera follows the active step as the run
    * progresses.
    */
   readonly followExecution = input<boolean>(false);
+
+  /** With followExecution, frame concurrent steps together while their labels remain readable. */
+  readonly followParallel = input<boolean>(false);
 
   /** A message of the host's own for the top-centre banner (see `GraphCanvasComponent.banner`). */
   readonly banner = input<HostBannerMessage | null>(null);

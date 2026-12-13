@@ -115,7 +115,7 @@ export function buildSubflowNode(id: string, title: string, detail: string, chil
 }
 
 /** Pure synthetic fixture; IDs stay stable across ticks, views, and environments. */
-export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick: number, view: DemoView, fail: boolean, longLabels = false, commands = false): MermaidRuntime.Graph {
+export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick: number, view: DemoView, fail: boolean, longLabels = false, commands = false, browserInParallel = false): MermaidRuntime.Graph {
   const nodes: MermaidRuntime.Node[] = [];
   const transitions: MermaidRuntime.Transition[] = [];
   const groups: MermaidRuntime.NodeGroup[] = [];
@@ -125,7 +125,11 @@ export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick:
     for (let phase = 0; phase < phases.length; phase++) {
       const definition = phases[phase];
       const phaseId = `trip-${trip + 1}-phase-${phase}`;
-      const childNodes = definition.steps.map((step, index): MermaidRuntime.Node => {
+      const childNodes = definition.steps.map((definitionStep, index): MermaidRuntime.Node => {
+        // The paused comparison substitutes one browser check for the message wait.
+        const step = browserInParallel && phase === 4 && index === 0
+          ? { title: 'Verify trip in UI', type: 'Playwright', detail: 'Check the trip entry while polling the cache. Both checks are simulated.' }
+          : definitionStep;
         // The first two synchronization steps are concurrent; their join starts next.
         const start = phase * 4 + (phase === 4 ? Math.max(0, index - 1) : index);
         const skipped = environment === 'dev' && phase === 1;

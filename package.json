@@ -10,6 +10,7 @@
     "deploy": "pwsh -File scripts/deploy.ps1",
     "watch": "ng build mermaid-runtime --watch --configuration development",
     "demo": "ng serve demo",
+    "demo:browser": "node scripts/trip-browser.cjs",
     "demo:build": "ng build demo",
     "capture:check": "npx --no-install stop-motion-ui doctor --json",
     "capture:walkthrough": "npx --no-install stop-motion-ui run demos/mermaid-runtime.demo.mjs --out ignore/stop-motion-runs/trip --json",

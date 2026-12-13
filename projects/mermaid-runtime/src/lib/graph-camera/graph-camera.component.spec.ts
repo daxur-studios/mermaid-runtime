@@ -35,6 +35,32 @@ describe('GraphCameraComponent', () => {
     expect(camera.cameraState().scale).toBeCloseTo(fit.scale, 4);
   });
 
+  it('declines unreadable groups without a camera jump and keeps automatic follow out of bookmarks', () => {
+    const fixture = TestBed.createComponent(GraphCameraComponent);
+    fixture.detectChanges();
+    const camera = fixture.componentInstance;
+    const viewport = fixture.nativeElement.querySelector('.graph-camera__viewport') as HTMLElement;
+    const scene = fixture.nativeElement.querySelector('.graph-camera__scene') as HTMLElement;
+    spyOn(viewport, 'getBoundingClientRect').and.returnValue(new DOMRect(0, 0, 400, 300));
+    spyOnProperty(scene, 'offsetWidth').and.returnValue(800);
+    spyOnProperty(scene, 'offsetHeight').and.returnValue(300);
+    const start = camera.readView();
+    expect(start).not.toBeNull();
+    const options = { animate: false, minScale: 0.72 };
+    const left = document.createElement('div');
+    const right = document.createElement('div');
+    spyOn(scene, 'getBoundingClientRect').and.returnValue(new DOMRect(0, 0, 800, 300));
+    spyOn(left, 'getBoundingClientRect').and.returnValue(new DOMRect(0, 0, 400, 120));
+    spyOn(right, 'getBoundingClientRect').and.returnValue(new DOMRect(700, 0, 100, 120));
+    expect(camera.followElements([left, right], options)).toBeFalse();
+    expect(camera.readView()).toEqual(start);
+    expect(camera.followElements([left], options)).toBeTrue();
+    expect(camera.cameraState().scale).toBeCloseTo(0.9);
+    expect(camera.readView()).toBeNull();
+    camera.zoomIn();
+    expect(camera.readView()).not.toBeNull();
+  });
+
   it('restores the same world centre after a viewport change and rejects lost or invalid views', () => {
     const fixture = TestBed.createComponent(GraphCameraComponent);
     fixture.detectChanges();

@@ -20,6 +20,7 @@ const example = `
   declare const viewer: TaskGraphComponent;
   declare const canvas: GraphCanvasComponent;
   const keys: Array<string | null> = [viewer.viewKey(), canvas.viewKey()];
+  const parallel: boolean[] = [viewer.followParallel(), canvas.followParallel()];
   const saved: MermaidRuntime.GraphView | null = canvas.readView();
   if (saved) {
     const restored: boolean | undefined = viewer.canvas()?.restoreView(saved);
