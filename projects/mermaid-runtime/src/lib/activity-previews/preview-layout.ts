@@ -30,7 +30,7 @@ const MAX_SHIFT = 80;
 /** Allow the shorter node in a pair to sit a little farther from the pointer. */
 const MAX_STAGGER = 84;
 /** Keep search bounded during camera gestures, including on an empty canvas. */
-const MAX_TARGETS = 5;
+export const MAX_TARGETS = 5;
 const MAX_LAYOUTS = 24;
 /** Preferred dimensions and smaller readable alternatives, in screen pixels. */
 const SIZES = {
@@ -39,6 +39,7 @@ const SIZES = {
   table: [[414, 224], [320, 206], [260, 174]],
   compact: [[232, 138], [212, 118]],
   tabs: [[338, 256], [310, 232], [284, 212], [260, 180]],
+  tallTabs: [[338, 316]],
   largeGroup: [[462, 408]],
   large: [[462, 366], [396, 316], [330, 268], [292, 248]],
 };
@@ -101,6 +102,8 @@ function candidates(area: Size, obstacles: GraphRect[], targets: PreviewTarget[]
 interface LayoutOptions {
   /** The index requesting extra space. An omitted index uses the normal sizes. */
   enlarge?: number;
+  /** Opt into a bounded subset. Most recently selected target indices first. */
+  subsetOrder?: readonly number[];
   grouped?: boolean;
   moving?: boolean;
   flow?: 'LR' | 'TD';
@@ -126,11 +129,21 @@ function prefer(a: Layout, b: Layout): number {
  * A bounded set of alternatives avoids exhaustive search on every camera frame.
  */
 export function layoutPreviews(area: Size, obstacles: GraphRect[], targets: PreviewTarget[],
-  { enlarge, grouped, moving, flow }: LayoutOptions = {}): PreviewBox[] {
+  { enlarge, subsetOrder, grouped, moving, flow }: LayoutOptions = {}): PreviewBox[] {
   if (!targets.length) return [];
   const blocked = [...obstacles, ...targets.map(t => t.rect)];
   const visible = targets.flatMap((target, i) => inside(target.rect, area, 0) ? [i] : []);
-  if (!visible.length || visible.length > MAX_TARGETS) return [];
+  if (!visible.length) return [];
+  const crowded = visible.length > MAX_TARGETS;
+  if (crowded) {
+    if (!subsetOrder) return [];
+    // Keep four neighbours stable. Only the last slot follows a later selection.
+    // All nodes still block cards and pointers, including those left in details.
+    const tail = visible.splice(MAX_TARGETS - 1);
+    const overflow = new Set(tail);
+    const selected = enlarge !== undefined && overflow.has(enlarge) ? enlarge : subsetOrder.find(i => overflow.has(i));
+    visible.push(selected ?? tail[0]);
+  }
   const layouts: Layout[][] = Array.from({ length: visible.length + 1 }, () => []);
   layouts[0].push({ boxes: [], covered: 0, acrossFlow: 0, readable: 0, area: 0 });
   for (let start = 0; start < visible.length; start++) {
@@ -144,7 +157,12 @@ export function layoutPreviews(area: Size, obstacles: GraphRect[], targets: Prev
       const large = enlarge !== undefined && indices.includes(enlarge);
       const sizes = large ? (group.length > 2 ? [...SIZES.largeGroup, ...SIZES.large] : SIZES.large) : group.length > 1 ? SIZES.tabs :
         SIZES[size];
-      const options = candidates(area, blocked, group, indices, sizes);
+      let options = candidates(area, blocked, group, indices, sizes);
+      // A vertical stack can span more than a standard tab card even with room
+      // above and below it. Grow only when no standard size reaches all five.
+      if (!options.length && crowded && !large && group.length === MAX_TARGETS) {
+        options = candidates(area, blocked, group, indices, SIZES.tallTabs);
+      }
       for (const box of options) {
         const legible = group.filter(t => readable(t, box)).length;
         const downstream = (flow === 'LR' && box.side === 'left') || (flow === 'TD' && box.side === 'top');

@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. Trip and Random graph support [moving individual previews to Step details](../engineering-records/019_runner-review.md#2026-12-13--moving-a-preview-to-step-details). [Trip diagnostics](../engineering-records/019_runner-review.md#2026-12-13--trip-diagnostics) covers command output, log matching and verification. [Random graph](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) exercises placement across seeds and layouts. Trip uses the [public activity previews component](../engineering-records/019_runner-review.md#2026-12-13--reusable-activity-previews) for [up to five concurrent previews](../engineering-records/019_runner-review.md#2026-12-13--five-parallel-checks) and a separate [local Playwright check](../engineering-records/019_runner-review.md#2026-12-12--local-browser-check). The runner fixes, per-path view memory, title wrapping, stack and progress changes, [camera links and parallel follow](../engineering-records/019_runner-review.md#2026-12-12--camera-links-and-parallel-follow) and narrated walkthroughs passed local checks. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
+Status: In progress. [Previews can use space inside bends](../engineering-records/019_runner-review.md#2026-12-13--space-inside-bends). The [viewer and host adapter](../engineering-records/019_runner-review.md#2026-12-13--copyable-viewer-and-adapter) now compile against the package. Next, check retry timing and pause behaviour. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -23,7 +23,8 @@ Status: In progress. Trip and Random graph support [moving individual previews t
 - [ ] Verify a fresh install and the hosted CI workflow with no private archive.
 - [x] Use the Mermaid configuration schema from a required peer. Check both viewers and the config in a strict TypeScript consumer without the optional Markdown peer.
 - [x] Compile the activity preview example from the README against the built package with strict Angular template checks. Check the shipped skill has the same template.
-- [ ] Extend downstream compilation to the other README and skill examples.
+- [x] Compile the shared viewer and packaged host adapter separately and check the documented required peer ranges.
+- [ ] Extend downstream compilation to the inspector, grouping and ref loader examples.
 - [x] Reconcile breadcrumbs, selection, menu, rendered graph and path when the root changes. Test switching scenarios while two levels deep, stale paths, and valid paths that arrive before graph data. Keep status ticks free of navigation events.
 - [x] Retain each inline thumbnail SVG across status changes. Apply classes to the correct Mermaid IDs and discard stale asynchronous results. Test child SVG identity, colours and hiding the preview.
 - [x] Settle an empty canvas without a parser error and clear stale SVG and minimap state when asynchronous data is removed.
@@ -129,11 +130,14 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 
 **Implemented.** [Per-attempt dismissal](../engineering-records/019_runner-review.md#2026-12-13--moving-a-preview-to-step-details) keeps the chosen tab live in Step details. The viewer can allow it to float again. Apps opt in by sharing the dismissed attempt ids.
 
-**Next.** Evaluate whether to float a subset when more than five anchors are visible. Check whether long curved paths reserve too much space.
+**Trial.** [Crowded previews](../engineering-records/019_runner-review.md#2026-12-13--crowded-previews) keep up to five attempts near their nodes. Select a later running node to try it in the fifth place. Compare six to eight concurrent checks with Step details open.
+
+**Implemented.** [Space inside bends](../engineering-records/019_runner-review.md#2026-12-13--space-inside-bends) checks each supported line and curve segment while preserving the full bounds for unfamiliar paths.
 
 ## 4. Keep agent guidance accurate
 
-- [ ] Teach one minimal viewer and one host adapter, with explicit ownership of execution, subscriptions, redaction and cleanup. Check packaged examples against the public API, current defaults and actual peer requirements.
+- [x] Teach [one minimal viewer and one host adapter](../engineering-records/019_runner-review.md#2026-12-13--copyable-viewer-and-adapter), with explicit ownership of execution, subscriptions, redaction and cleanup. Check the examples against the public API and required peers.
+- [ ] Audit remaining documented defaults against the public components.
 - [ ] Migrate legacy records separately, preserving numbers and historical text. Map existing many-to-many plan links before moving files. Keep older links usable and update the repository instructions together.
 - [ ] Reuse [plan 12](12_node-kind-registry-options.md) for optional kinds and a legend, and [plan 11](11_node-progress-and-overlay-fixes.md) for progress roll-up and preview progress. Theme presets and system-wide activity can wait.
 

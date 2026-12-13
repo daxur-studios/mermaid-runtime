@@ -1,5 +1,6 @@
 import ts from 'typescript';
 import { NgtscProgram } from '@angular/compiler-cli';
+import { deepStrictEqual, strictEqual } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -17,14 +18,27 @@ const options = {
   skipLibCheck: false,
 };
 const host = ts.createCompilerHost(options);
-const entry = resolve('consumer.ts');
-// Compile the documented preview bindings against the packaged Angular declarations.
-// Keep the consumer example in sync with the template agents actually receive.
-const section = readFileSync('README.md', 'utf8').replaceAll('\r', '').split('### Activity previews\n')[1];
-const exampleField = section.match(/```typescript\n([\s\S]*?)\n```/)[1];
-const exampleTemplate = section.match(/```html\n([\s\S]*?)\n```/)[1];
+const readme = readFileSync('README.md', 'utf8').replaceAll('\r', '');
 const skill = readFileSync('dist/mermaid-runtime/skills/mermaid-runtime/SKILL.md', 'utf8').replaceAll('\r', '');
-if (!skill.includes(exampleTemplate)) throw new Error('Packaged activity preview example differs from the README.');
+const pkg = JSON.parse(readFileSync('dist/mermaid-runtime/package.json', 'utf8'));
+const requiredPeers = Object.fromEntries(Object.entries(pkg.peerDependencies)
+  .filter(([name]) => !pkg.peerDependenciesMeta?.[name]?.optional));
+
+// Read the first fenced block after each heading. A missing example must fail the gate.
+function snippet(doc, heading, language) {
+  const section = doc.split(heading + '\n')[1]?.split(/^#{1,6} /m)[0];
+  const block = section?.split('```' + language + '\n')[1]?.split('\n```')[0];
+  if (!block) throw new Error(`Missing ${language} example under ${heading}`);
+  return block;
+}
+deepStrictEqual(JSON.parse(snippet(readme, '## Installation', 'json')), requiredPeers, 'README required peers');
+deepStrictEqual(JSON.parse(snippet(skill, '## 2. Install and peers', 'json')), requiredPeers, 'Skill required peers');
+const viewer = snippet(readme, '### `TaskGraphComponent` — drop-in viewer', 'typescript');
+strictEqual(snippet(skill, 'Minimal drop-in:', 'ts'), viewer, 'Skill and README viewer examples differ');
+const adapter = snippet(skill, '## 5. Examples', 'ts');
+const exampleField = snippet(readme, '### Activity previews', 'typescript');
+const exampleTemplate = snippet(readme, '### Activity previews', 'html');
+strictEqual(snippet(skill, '#### Live evidence', 'html'), exampleTemplate, 'Skill and README preview examples differ');
 const example = `
   import { Component, signal } from '@angular/core';
   import { ActivityPreviewsComponent, GraphCanvasComponent, TaskGraphComponent, type MermaidRuntime, type MermaidRuntimeConfig } from './dist/mermaid-runtime';
@@ -46,16 +60,22 @@ const example = `
     const restored: boolean | undefined = viewer.canvas()?.restoreView(saved);
   }
 `;
+// Give complete examples separate modules so missing imports cannot leak in from the test harness.
+const sources = new Map([
+  [resolve('consumer.ts'), example],
+  [resolve('viewer.ts'), viewer],
+  [resolve('adapter.ts'), adapter],
+].map(([file, source]) => [file, source.replaceAll(`'${pkg.name}'`, "'./dist/mermaid-runtime'")]));
 for (const method of ['fileExists', 'directoryExists']) {
   const exists = host[method];
   // Angular imports the virtual host from a generated template type-check file.
   // Unresolved imports silently turn its fields into any.
-  host[method] = path => (method === 'fileExists' && resolve(path) === entry) ||
+  host[method] = path => (method === 'fileExists' && sources.has(resolve(path))) ||
     (!path.includes('ngx-markdown') && exists(path));
 }
 const read = host.readFile;
-host.readFile = path => resolve(path) === entry ? example : read(path);
-const program = new NgtscProgram([entry], options, host);
+host.readFile = path => sources.get(resolve(path)) ?? read(path);
+const program = new NgtscProgram([...sources.keys()], options, host);
 const errors = [
   ...ts.getPreEmitDiagnostics(program.getTsProgram()),
   ...program.getNgOptionDiagnostics(),
@@ -66,5 +86,5 @@ if (errors.length) {
   console.error(ts.formatDiagnosticsWithColorAndContext(errors, host));
   process.exitCode = 1;
 } else {
-  console.log('Both viewers, bookmarks, config and the documented activity preview template compile without ngx-markdown.');
+  console.log('Required peers match. Viewer, adapter, bookmarks, config and activity previews compile without ngx-markdown.');
 }

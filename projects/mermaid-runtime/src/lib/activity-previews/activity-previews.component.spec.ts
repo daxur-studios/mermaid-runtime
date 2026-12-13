@@ -27,7 +27,7 @@ const second: Item = { id: 'run/b 1', nodeId: 'b', label: 'Beta', data: 'row one
   template: `
     <div style="position: relative; width: 1014px; height: 549px">
       <mr-activity-previews #layer [canvas]="canvas" [items]="items()" [content]="content"
-        [reserved]="reserved()" [(dismissedIds)]="dismissed" (itemSelected)="selection = $event.id" />
+        [reserved]="reserved()" [overflow]="overflow()" [(dismissedIds)]="dismissed" (itemSelected)="selection = $event.id" />
     </div>
     <aside><mr-activity-previews [items]="layer.unplaced()" [content]="content" [(dismissedIds)]="dismissed" /></aside>
     <ng-template #content let-value let-preview="item" let-inline="inline">
@@ -38,6 +38,7 @@ class Host {
   readonly canvas = canvas;
   readonly items = signal<Item[]>([first, second]);
   readonly reserved = signal<GraphRect[]>([]);
+  readonly overflow = signal<'sidebar' | 'subset'>('sidebar');
   readonly dismissed = signal<readonly string[] | null>(null);
   readonly layer = viewChild.required<ActivityPreviewsComponent<string>>('layer');
   selection = '';
@@ -124,6 +125,31 @@ describe('ActivityPreviewsComponent in a zoneless host', () => {
     await fixture.whenStable();
     expect(panel.isConnected).toBeFalse();
     expect(root.querySelector('[role=tabpanel]')?.textContent).toContain('floating frame one');
+  });
+
+  it('keeps later selections through frames and falls back on dismissal, completion and retry', async () => {
+    const { host, fixture } = await setup();
+    const items = Array.from({ length: 8 }, (_, i) => ({ ...first, id: 'run/' + i }));
+    const aside = () => host.layer().unplaced().map(item => item.id);
+    host.items.set(items);
+    host.overflow.set('subset');
+    await fixture.whenStable();
+    expect(aside()).toEqual(['run/5', 'run/6', 'run/7']);
+    host.layer().select('run/6');
+    host.layer().select('run/7');
+    host.layer().select('run/0');
+    host.items.set(items.map(item => ({ ...item, data: 'next frame' })));
+    await fixture.whenStable();
+    expect(aside()).toEqual(['run/4', 'run/5', 'run/6']);
+    host.dismissed.set(['run/7']);
+    await fixture.whenStable();
+    expect(aside()).toEqual(['run/4', 'run/5', 'run/7']);
+    host.items.set([...items.slice(0, 6), { ...first, id: 'retry' }]);
+    await fixture.whenStable();
+    expect(aside()).toEqual(['run/5', 'retry']);
+    host.overflow.set('sidebar');
+    await fixture.whenStable();
+    expect(aside()).toHaveSize(7);
   });
 
   it('keeps every item in the sidebar when six anchors compete and closes completed dialogs', async () => {

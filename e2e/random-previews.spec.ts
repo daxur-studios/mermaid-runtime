@@ -25,6 +25,22 @@ async function checkPreviews(page: Page, ids: string[]) {
         const rect = obstacle.getBoundingClientRect();
         if (!rect.width && !rect.height) continue;
         if (box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top) {
+          // A card can sit inside a bend. Independently sample the rendered path
+          // every two screen pixels, leaving clearance for its stroke.
+          if (obstacle instanceof SVGPathElement && obstacle.matches('.flowchart-link')) {
+            const matrix = obstacle.getScreenCTM();
+            if (!matrix) return 'missing edge transform';
+            const length = obstacle.getTotalLength();
+            const scale = Math.max(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
+            const samples = Math.max(1, Math.ceil(length * scale / 2));
+            const clearance = 4;
+            for (let i = 0; i <= samples; i++) {
+              const { x, y } = obstacle.getPointAtLength(length * i / samples).matrixTransform(matrix);
+              if (x >= box.left - clearance && x <= box.right + clearance &&
+                  y >= box.top - clearance && y <= box.bottom + clearance) return 'collision with edge ' + obstacle.id;
+            }
+            continue;
+          }
           return 'collision with ' + obstacle.getAttribute('class');
         }
       }
@@ -114,6 +130,39 @@ for (const example of [...cases, ...sweep]) {
     await expect(page.locator('[data-preview-id]')).toHaveCount(0);
     expect(await waitForStableGraph(page)).toBe(generation);
     expect(errors).toEqual([]);
+  });
+}
+
+for (const [seed, size, view, zoom, dx, dy, tool] of [
+  [14, 'medium', 'grouped', 5, 0, -90, 'Playwright'],
+  [43, 'large', 'subflows', 4, 170, 0, 'SQL'],
+] as const) {
+  test('uses the space inside a bend after zoom and pan, seed ' + seed, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/workflows/trip?seed=${seed}&size=${size}&view=${view}&direction=TD`);
+    const before = await waitForStableGraph(page);
+    await page.getByRole('button', { name: PREVIEW }).click();
+    const generation = await waitForStableGraph(page, view === 'subflows' ? before : -1);
+    const attempts = page.locator('[data-preview-id]');
+    await expect(attempts).toHaveCount(seed === 14 ? 3 : 4);
+    const ids = await attempts.evaluateAll(items => items.map(el => el.getAttribute('data-preview-id')!));
+    for (let i = 0; i < zoom; i++) await page.getByTitle('Zoom in', { exact: true }).click();
+    const viewport = (await page.locator('.graph-canvas__viewport').boundingBox())!;
+    await page.mouse.move(viewport.x + 100, viewport.y + 180);
+    await page.mouse.down();
+    await page.mouse.move(viewport.x + 100 + dx, viewport.y + 180 + dy, { steps: 6 });
+    await page.mouse.up();
+    const card = page.locator(CARDS).filter({ hasText: tool }).first();
+    await expect(card).toBeVisible();
+    await expect.poll(() => card.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.graph-canvas__mermaid .flowchart-link')).some(path => {
+        const r = path.getBoundingClientRect();
+        return box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top;
+      });
+    })).toBe(true);
+    await checkPreviews(page, ids);
+    expect(await waitForStableGraph(page)).toBe(generation);
   });
 }
 

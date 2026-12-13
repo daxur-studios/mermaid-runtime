@@ -48,8 +48,8 @@ const phases: PhaseDefinition[] = [
 
 export const DEMO_END = 24;
 
-/** The paused example can add three more branches to the two ordinary waits. */
-export const PARALLEL_COUNTS = [2, 3, 4, 5] as const;
+/** Larger samples add CLI, log and verification evidence to the concurrent waits. */
+export const PARALLEL_COUNTS = [2, 3, 4, 5, 6, 7, 8] as const;
 /** The nested sample groups concurrent checks and their join one level deeper. */
 export const CHECKS_GROUP = 'trip-1-phase-4-checks';
 /** Additional synthetic activities deliberately reuse tools with different evidence. */
@@ -57,6 +57,7 @@ const EXTRA_CHECKS: StepDefinition[] = [
   phases[4].steps[0],
   { title: 'Poll SQL routes', type: 'SQL', detail: 'Compare the candidate routes for the new trip.' },
   { title: 'Await depot event', type: 'Kafka', detail: 'Wait for the depot to acknowledge the trip.' },
+  ...DIAGNOSTIC_STEPS,
 ];
 
 /** Tick at which the failing scenario's SQL wait gives up and the run stops. */
@@ -153,7 +154,7 @@ export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick:
           : action;
         const start = phase * 4 + Math.max(0, index - branches + 1);
         // Finish the message wait early to exercise a shrinking tab group.
-        const diagnostic = diagnostics && phase === 4 && index < branches;
+        const diagnostic = sample && DIAGNOSTIC_STEPS.some(check => check.type === step.type);
         const duration = sample && !diagnostic && index === 2 && branches > 2 ? 0.75 : 1;
         const skipped = environment === 'dev' && phase === 1;
         const failed = stopOnFailure && phase === 4 && tick >= DEMO_FAIL_TICK &&

@@ -100,26 +100,22 @@ Material surface-container, on-surface and primary tokens with dark-theme fallba
 The all-in-one component: canvas + optional inspector sidebar. Use this for the common case.
 
 ```typescript
-import { TaskGraphComponent, MermaidRuntime } from '@daxur-studios/mermaid-runtime';
+import { Component, signal } from '@angular/core';
+import { TaskGraphComponent, type MermaidRuntime } from '@daxur-studios/mermaid-runtime';
 
 @Component({
+  selector: 'app-run-viewer',
   imports: [TaskGraphComponent],
   template: `
-    <mr-task-graph
-      [nodes]="nodes()"
-      [transitions]="transitions()"
-      [showInspector]="true"
-      [followExecution]="true"
-      (nodeSelected)="onNodeSelected($event)"
-      (graphPathChange)="onGraphPathChange($event)"
-    />
+    <mr-task-graph [nodes]="nodes()" [transitions]="transitions()"
+      [showInspector]="true" [followExecution]="true" />
   `,
 })
-export class MyPage {
+export class RunViewer {
   readonly nodes = signal<MermaidRuntime.Node[]>([
-    { id: 'a', title: 'Fetch data',  status: 'complete' },
-    { id: 'b', title: 'Process',     status: 'running'  },
-    { id: 'c', title: 'Save result', status: 'undone'   },
+    { id: 'a', title: 'Fetch data', status: 'complete' },
+    { id: 'b', title: 'Process', status: 'running', progressPercent: 42 },
+    { id: 'c', title: 'Save result', status: 'undone' },
   ]);
   readonly transitions = signal<MermaidRuntime.Transition[]>([
     { from: 'a', to: 'b' },
@@ -127,6 +123,12 @@ export class MyPage {
   ]);
 }
 ```
+
+This example displays a snapshot. The host starts and cancels work, supplies a
+fresh node array for each update and keeps ids stable. Accept only updates for
+the current run and attempt, redact evidence and close subscriptions on completion,
+cancellation or teardown. Listen to `(nodeSelected)` for a node id and
+`(graphPathChange)` for the path when the app needs those events.
 
 ### `GraphCanvasComponent` — canvas only
 
@@ -160,7 +162,7 @@ readonly dismissed = signal<readonly string[]>([]);
 ```html
 <ng-template #evidence let-data>{{ data.message }}</ng-template>
 <mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
-  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence"
+  <mr-activity-previews #live overlay overflow="subset" [canvas]="canvas" [items]="items()" [content]="evidence"
     [(dismissedIds)]="dismissed" />
   <aside detail>
     <mr-activity-previews [items]="live.unplaced()" [content]="evidence" [(dismissedIds)]="dismissed" />
@@ -185,11 +187,20 @@ readonly dismissed = signal<readonly string[]>([]);
   to hide the controls. Have the host prune finished ids from the signal, even
   when the sidebar is closed.
 - `live.unplaced()` returns items without a card or tab, including missing, partially
-  visible and crowded anchors. If more than five eligible attempts are fully visible the entire
-  set uses the sidebar. Inline lists have no such limit. Use `[reserved]` for extra
+  visible and crowded anchors. Inline lists have no limit.
+- With more than five fully visible, undismissed attempts, the default `overflow="sidebar"`
+  sends all of them to `unplaced()`. The example opts into `overflow="subset"` to try
+  the first four eligible attempts in input order plus one more. To bring a later
+  attempt forward, map a node click to its attempt id and call `live.select(attemptId)`.
+  An enlarged attempt outside the first four keeps the fifth place while enlarged.
+  Otherwise the fifth candidate is the most recently selected eligible attempt
+  outside those four, falling back to the next in input order. Displaced attempts and those
+  without room stay in `unplaced()`. Every node still blocks cards and pointers.
+- Use `[reserved]` for extra
   obstacles as `GraphRect[]` relative to the viewport in CSS pixels. The overlay never
-  pans or zooms. It reserves the bounds of rendered Mermaid paths, edge labels and
-  the breadcrumb. A long curved edge can leave less room for cards than its visible line suggests.
+  pans or zooms. It avoids edge labels and the breadcrumb. Cards can now fit inside
+  bends because the overlay checks individual line and curve segments. Unrecognised
+  paths and connections with more than 32 segments still reserve their entire bounds.
 - `[content]` receives the host data implicitly. Add `let-item="item"` for metadata
   and `let-inline="inline"` for sidebar styling. An optional `[heading]` template
   receives the item for custom icons and labels. Keep subscriptions in the host
@@ -522,7 +533,7 @@ the current tab to **Step details**. Its evidence keeps updating there even
 when the graph has room again. Use the reverse arrow in Step details to let
 the preview float again. This choice lasts for the current attempt only.
 
-Select **3 steps**, **4 steps** or **5 steps** beside the button before opening
+Select **3 steps** through **8 steps** beside the button before opening
 the example to try nested checks. At five steps, compare the cache list with
 the wide routes table, enlarge Playwright and switch tabs with the arrow keys,
 Home or End. The first tick finishes one Kafka wait. The next finishes the
@@ -530,6 +541,10 @@ remaining checks. Previews that cannot fit beside their nodes appear in Step
 details. The sample uses simulated data and never opens a browser. With
 **Keep view in URL** enabled, a copied link opens the same sample size and
 camera position at the initial paused tick.
+
+At **8 steps**, find the receipt export, log and depot checks in Step details.
+Select **Verify depot** (labelled **Check** at distant zoom) on the graph to bring its evidence forward when space
+permits. The displaced preview stays live in Step details.
 
 **Trip diagnostics.** Choose **Preview diagnostics** in Step details to pause
 three checks on the same trip. Advance three ticks to see command output, a

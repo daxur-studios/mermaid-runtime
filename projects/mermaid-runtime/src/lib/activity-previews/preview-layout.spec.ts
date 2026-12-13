@@ -58,6 +58,27 @@ describe('Activity screen-space previews', () => {
     expect(layoutPreviews(area, chrome, [hidden, ...pair], { enlarge: 0 })).toEqual([]);
   });
 
+  it('caps the subset after visibility filtering and protects even the excluded nodes', () => {
+    const steps: PreviewTarget[] = Array.from({ length: 8 }, (_, i) => ({
+      size: 'compact', rect: { x: 490, y: 80 + i * 50, width: 100, height: 30 },
+    }));
+    const hidden = { ...steps[0], rect: { ...steps[0].rect, x: -1 } };
+    const targets = [hidden, ...steps];
+    const place = (subsetOrder: number[], enlarge?: number) =>
+      layoutPreviews(area, chrome, targets, { subsetOrder, enlarge }).flatMap(box => box.indices);
+    expect(place([])).toEqual([1, 2, 3, 4, 5]);
+    expect(place([0, 3, 8, 6])).toEqual([1, 2, 3, 4, 8]);
+    expect(place([8], 6)).toContain(6);
+    const [candidate] = layoutPreviews(area, chrome, targets, { subsetOrder: [] });
+    targets[8] = { ...steps[7], rect: candidate };
+    const boxes = layoutPreviews(area, chrome, targets, { subsetOrder: [] });
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) {
+      expect(box.x >= candidate.x + candidate.width || box.x + box.width <= candidate.x ||
+        box.y >= candidate.y + candidate.height || box.y + box.height <= candidate.y).toBeTrue();
+    }
+  });
+
   it('never merges distant steps or points through an intervening obstacle', () => {
     const distant: PreviewTarget = { size: 'compact', rect: { x: 10, y: 20, width: 80, height: 40 } };
     const divider = { x: 450, y: 190, width: 10, height: 180 };
@@ -67,6 +88,18 @@ describe('Activity screen-space previews', () => {
       if (box.indices.includes(2)) expect(box.indices).toEqual([2]);
       else expect(box.side).not.toBe('right');
     }
+  });
+
+  it('uses extra height only when the ordinary tabs cannot reach the fifth step', () => {
+    const place = (gap: number) => {
+      const steps = (['image', 'list', 'compact', 'table', 'compact', 'list'] as const).map((size, i) => ({
+        size, rect: { x: 620, y: 85 + i * gap, width: 108, height: 35 },
+      }));
+      return layoutPreviews(area, [chrome[0], { x: 730, y: 85, width: 140, height: 380 }],
+        steps, { subsetOrder: [], grouped: true, flow: 'LR' });
+    };
+    expect(place(65)[0].indices).toEqual([0, 1, 2, 3, 4]);
+    expect(place(65)[0].height).toBeGreaterThan(place(49)[0].height);
   });
 
   it('bounds every card and pointer through 3–5 concurrent steps across sizes and zooms', () => {

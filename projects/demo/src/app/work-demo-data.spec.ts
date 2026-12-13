@@ -21,7 +21,7 @@ describe('Subflow progress', () => {
   });
 
   it('joins all preview branches and stops at a failed wait without blocking sibling checks', () => {
-    for (const count of [3, 4, 5]) {
+    for (const count of [3, 4, 5, 6, 7, 8]) {
       const sample = (tick: number, fail = false) => buildWorkDemo(1, 'local', tick, 'subflows', fail, false, false, count)
         .nodes[4].subgraph!.nodes[0];
       const group = sample(16.5);

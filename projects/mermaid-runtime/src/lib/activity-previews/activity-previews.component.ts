@@ -6,7 +6,8 @@ import {
 import type { GraphCanvasComponent } from '../graph-canvas/graph-canvas.component';
 import type { GraphRect } from '../graph-camera/graph-camera.component';
 import type { MermaidRuntime } from '../task-graph-model';
-import { layoutPreviews } from './preview-layout';
+import { edgeBounds } from './edge-bounds';
+import { layoutPreviews, MAX_TARGETS } from './preview-layout';
 
 /** Reserve the built-in breadcrumb, banner and controls in viewport pixels. */
 const TOP_CHROME = 44;
@@ -20,8 +21,7 @@ let nextInstance = 0;
 
 type Preview<T> = MermaidRuntime.ActivityPreview<T>;
 
-/** Cache conservative path and label bounds in scene units. A long curved edge can
- * reserve extra space, but a pan or status tick never needs to walk the SVG again. */
+/** Cache path and label bounds in scene units so pan and status ticks never walk the SVG. */
 function measureEdges(viewport: Element): GraphRect[] {
   const scene = viewport.querySelector<HTMLElement>('.graph-camera__scene');
   if (!scene) return [];
@@ -32,8 +32,9 @@ function measureEdges(viewport: Element): GraphRect[] {
   return Array.from(edges).flatMap(edge => {
     const rect = edge.getBoundingClientRect();
     if (!rect.width && !rect.height) return [];
-    return [{ x: (rect.left - origin.left) / scale, y: (rect.top - origin.top) / scale,
-      width: rect.width / scale, height: rect.height / scale }];
+    const boxes = edge instanceof SVGPathElement && rect.width && rect.height ? edgeBounds(edge, rect) : [rect];
+    return boxes.map(box => ({ x: (box.x - origin.left) / scale, y: (box.y - origin.top) / scale,
+      width: box.width / scale, height: box.height / scale }));
   });
 }
 
@@ -61,6 +62,8 @@ export class ActivityPreviewsComponent<T = unknown> {
   readonly canvas = input<GraphCanvasComponent | null>(null);
   /** Extra obstacles in canvas viewport pixels, e.g. projected menus. Defaults to none. */
   readonly reserved = input<readonly GraphRect[]>([]);
+  /** With more than five fully visible attempts, send all to details or try a subset near the graph. */
+  readonly overflow = input<'sidebar' | 'subset'>('sidebar');
   /** Attempts kept inline by the user. Omit (null) to hide both placement controls. */
   readonly dismissedIds = input<readonly string[] | null>(null);
   /** Only explicit dismiss and restore actions change the host's list of attempt ids. */
@@ -133,20 +136,32 @@ export class ActivityPreviewsComponent<T = unknown> {
       const rect = nodes.get(nodeId);
       return rect && !dismissed.has(id) ? [{ rect, size, index, id }] : [];
     });
-    if (targets.length) for (const rect of this.edges()) obstacles.push(project(rect));
+    if (targets.length) for (const rect of this.edges()) {
+      if (rect.x + rect.width >= view.x && rect.y + rect.height >= view.y &&
+          rect.x <= view.x + view.width && rect.y <= view.y + view.height) obstacles.push(project(rect));
+    }
     return { area, obstacles, targets, flow: canvas.direction() };
   });
 
+  /** Map selection history to the remaining targets only when the search needs a cap. */
+  private readonly subsetOrder = computed(() => {
+    const targets = this.scene()?.targets;
+    if (!targets || targets.length <= MAX_TARGETS || this.overflow() !== 'subset') return undefined;
+    const indices = new Map(targets.map((target, i) => [target.id, i]));
+    return this.recent().map(id => indices.get(id)).filter(i => i !== undefined);
+  });
   private readonly normal = computed(() => {
     const scene = this.scene();
     return scene ? layoutPreviews(scene.area, scene.obstacles, scene.targets, {
-      grouped: this.grouped(), moving: this.moving(), flow: scene.flow,
+      grouped: this.grouped(), moving: this.moving(), flow: scene.flow, subsetOrder: this.subsetOrder(),
     }) : [];
   });
   private readonly large = computed(() => {
     const scene = this.scene();
     const enlarge = scene?.targets.findIndex(t => t.id === this.expanded()) ?? -1;
-    return scene && enlarge >= 0 ? layoutPreviews(scene.area, scene.obstacles, scene.targets, { enlarge, flow: scene.flow }) : [];
+    return scene && enlarge >= 0 ? layoutPreviews(scene.area, scene.obstacles, scene.targets, {
+      enlarge, flow: scene.flow, subsetOrder: this.subsetOrder(),
+    }) : [];
   });
   private readonly boxes = computed(() => this.expanded() !== null ? this.large() : this.normal());
   protected readonly cards = computed(() => {

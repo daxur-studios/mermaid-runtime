@@ -19,6 +19,10 @@ const RANDOM_SPACE = 380;
 const SAMPLE_FRACTION = 0.46;
 /** Leave the outer anchors below the breadcrumb and above the zoom buttons. */
 const SAMPLE_MARGIN = 62;
+/** The first and last pointers on a crowded stack need extra clearance from card corners. */
+const CROWDED_MARGIN = 78;
+/** The preview overlay considers at most five fully visible attempts. */
+const PREVIEW_LIMIT = 5;
 /** Allow a second line of breadcrumbs in a narrow nested example. */
 const WRAPPED_CHROME = 76;
 
@@ -76,6 +80,10 @@ export class WorkE2ePage {
   protected readonly evidenceFor = diagnosticEvidence;
   protected readonly counts = PARALLEL_COUNTS;
   private readonly parallelSample = signal(0);
+  protected readonly crowded = computed(() => this.parallelSample() > PREVIEW_LIMIT);
+  /** Match the distant node to its preview even when multiple checks use the same tool. */
+  protected readonly previewLabel = (node: MermaidRuntime.Node) => this.previews().find(item => item.id === node.id)?.label;
+  protected readonly hasDiagnostics = computed(() => this.source() === 'trip' && (!!this.diagnostics() || this.parallelSample() > 0));
   private frameSample: string | null = null;
   protected readonly rows = CACHE_ROWS;
   private pendingBookmark: DemoBookmark | null = null;
@@ -179,7 +187,7 @@ export class WorkE2ePage {
     if (this.tick() >= this.limit()) return [];
     const frames = this.browser.running() || this.settings().simulatedFrames;
     return leaves(this.level()).filter(step => step.status === 'running' &&
-      (hasActivity(step, frames) || (this.diagnostics() && DIAGNOSTIC_STEPS.some(check => check.type === step.type))));
+      (hasActivity(step, frames) || (this.hasDiagnostics() && DIAGNOSTIC_STEPS.some(check => check.type === step.type))));
   });
   protected readonly floating = computed(() => !this.stress && this.settings().bubbles);
   // Follow the run, even when a different level or a hidden panel omits the preview.
@@ -382,7 +390,7 @@ export class WorkE2ePage {
     const narrow = width < SAMPLE_SPACE;
     const random = this.source() === 'random';
     const space = narrow ? 0 : Math.min(random ? RANDOM_SPACE : SAMPLE_SPACE, width * SAMPLE_FRACTION);
-    const margin = random || this.activities().length > 2 ? SAMPLE_MARGIN : 0;
+    const margin = this.crowded() ? CROWDED_MARGIN : random || this.activities().length > 2 ? SAMPLE_MARGIN : 0;
     const top = narrow ? WRAPPED_CHROME : margin;
     const bottom = narrow ? CONTROLS_HEIGHT : margin;
     const usableHeight = Math.max(height / 3, height - top - bottom);

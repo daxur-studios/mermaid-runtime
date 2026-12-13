@@ -49,6 +49,7 @@ Everything is re-exported from the **package root**:
 import {
   TaskGraphComponent,           // <mr-task-graph>       — drop-in viewer (canvas + inspector)
   GraphCanvasComponent,         // <mr-graph-canvas>     — canvas only; compose your own chrome
+  ActivityPreviewsComponent,    // <mr-activity-previews> — floating or inline live evidence
   GraphInspectorComponent,      // <mr-graph-inspector>  — sidebar; project into canvas [detail]
   GraphCameraComponent,         // <mr-graph-camera>     — generic pan/zoom wrapper (any content)
   MinimapComponent,             // <mr-minimap>          — relocatable corner minimap
@@ -139,7 +140,7 @@ For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list'
 ```html
 <ng-template #evidence let-data>{{ data.message }}</ng-template>
 <mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
-  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence"
+  <mr-activity-previews #live overlay overflow="subset" [canvas]="canvas" [items]="items()" [content]="evidence"
     [(dismissedIds)]="dismissed" />
   <aside detail>
     <mr-activity-previews [items]="live.unplaced()" [content]="evidence" [(dismissedIds)]="dismissed" />
@@ -149,7 +150,12 @@ For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list'
 
 `overlay` projects into the viewport. `[canvas]` enables floating cards. Omit both and pass
 all items for a sidebar alone. Missing, offscreen and crowded anchors go to `unplaced()`.
-More than five fully visible eligible attempts send the whole set there. The inline list has no cap.
+With more than five fully visible, undismissed attempts, the default `overflow="sidebar"`
+puts them all there. Set `overflow="subset"` on the overlay to try the first four in
+input order plus one more. Map a selected node to its attempt and call
+`live.select(attemptId)`. The fifth candidate is the most recently selected eligible
+attempt outside the first four, falling back to the next in input order. Displaced
+attempts and those without room stay in `unplaced()`. Inline lists have no cap.
 Share `readonly dismissed = signal<readonly string[]>([])` across both instances, or omit
 both `[(dismissedIds)]` bindings to hide the controls. Moving a card or selected tab to
 the sidebar keeps it live in `unplaced()` until explicitly restored or finished. Restore
@@ -199,24 +205,39 @@ loader can build its route.
 
 ## 5. Examples
 
-Adapting your own model (the common integration): map a **structural subset** of your data
-onto `MermaidRuntime.Node`/`Transition`. There is no runtime requirement — the mapping is the
-contract, so a daemon-style `TaskRunNode[]` fits with no adapter at all:
+Map a runner snapshot to a fresh array while keeping node ids stable. For example,
+use `nodes.set(toGraphNodes(snapshot.steps))` in the host after checking the run
+and attempt ids against the current execution. This example expects a safe display
+label and an optional measured percentage from 0 to 100.
 
 ```ts
-// You own your model; map it onto the runtime's shapes.
-export function toGraphNodes(runs: MyRunNode[]): MermaidRuntime.Node[] {
-  return runs.map((n) => ({
-    id: n.key,
-    title: n.label,
-    status: n.state,            // a built-in status, or your own [statusStyles] key
-    type: n.kind,               // drives [nodeKinds] styling
-    progressPercent: n.percent,
-    activeChildNodeProgresses: n.childPercents,
-    subgraphId: n.childTaskId,  // resolved lazily via [subgraphResolver]
+import type { MermaidRuntime } from '@daxur-studios/mermaid-runtime';
+
+interface RunStep {
+  key: string;
+  label: string;
+  state: 'queued' | 'active' | 'passed' | 'failed';
+  percent?: number;
+}
+
+const statuses = {
+  queued: 'undone', active: 'running', passed: 'complete', failed: 'failed',
+} satisfies Record<RunStep['state'], MermaidRuntime.NodeStatus>;
+
+export function toGraphNodes(steps: readonly RunStep[]): MermaidRuntime.Node[] {
+  return steps.map(step => ({
+    id: step.key,
+    title: step.label,
+    status: statuses[step.state],
+    progressPercent: step.state === 'active' ? step.percent : undefined,
   }));
 }
 ```
+
+The host runs and cancels work, redacts evidence before display, rejects late
+updates and closes subscriptions on completion, cancellation or teardown.
+For an unknown duration, omit the percentage. For a lazy child, map its key to
+`subgraphId` and supply a resolver.
 
 `subgraphResolver` must answer **synchronously**, so prefetch the resolved child graphs into a
 map up front and read from it in the resolver, rather than fetching per click.
@@ -224,21 +245,27 @@ map up front and read from it in the resolver, rather than fetching per click.
 Minimal drop-in:
 
 ```ts
-import { TaskGraphComponent, MermaidRuntime } from '@daxur-studios/mermaid-runtime';
+import { Component, signal } from '@angular/core';
+import { TaskGraphComponent, type MermaidRuntime } from '@daxur-studios/mermaid-runtime';
 
 @Component({
+  selector: 'app-run-viewer',
   imports: [TaskGraphComponent],
   template: `
-    <mr-task-graph [nodes]="nodes()" [transitions]="transitions()" [showInspector]="true" />
+    <mr-task-graph [nodes]="nodes()" [transitions]="transitions()"
+      [showInspector]="true" [followExecution]="true" />
   `,
 })
-export class MyPage {
+export class RunViewer {
   readonly nodes = signal<MermaidRuntime.Node[]>([
-    { id: 'a', title: 'Fetch data',  status: 'complete' },
-    { id: 'b', title: 'Process',     status: 'running', progressPercent: 42 },
+    { id: 'a', title: 'Fetch data', status: 'complete' },
+    { id: 'b', title: 'Process', status: 'running', progressPercent: 42 },
     { id: 'c', title: 'Save result', status: 'undone' },
   ]);
-  readonly transitions = signal<MermaidRuntime.Transition[]>([{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }]);
+  readonly transitions = signal<MermaidRuntime.Transition[]>([
+    { from: 'a', to: 'b' },
+    { from: 'b', to: 'c' },
+  ]);
 }
 ```
 

@@ -9,7 +9,8 @@ async function openExample(page: Page, count = 2) {
   await page.getByRole('button', { name: 'Preview parallel steps' }).click();
   await waitForStableGraph(page, generation);
   const cards = page.locator('section.activity-previews__bubble');
-  await expect(cards).toHaveCount(2);
+  if (count <= 5) await expect(cards).toHaveCount(2);
+  else await checkLayout(page, 5);
   return cards;
 }
 
@@ -298,6 +299,65 @@ test('five checks group on a laptop and fall back to details on a phone', async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await checkLayout(page, 5);
   await expect(page.getByRole('tab', { name: 'Depot' })).toHaveAttribute('aria-selected', 'true');
+});
+
+for (const count of [6, 7]) {
+  test(count + ' concurrent checks keep the wide route table accessible beside its step', async ({ page }) => {
+    const cards = await openExample(page, count);
+    await expect(page.locator('.details [data-preview-id]')).toHaveCount(count - 5);
+    await page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Poll SQL routes' }).click();
+    await expect(cards.getByRole('table')).toBeVisible();
+    await checkLayout(page, 5);
+  });
+}
+
+test('eight checks share five places without losing evidence or moving the camera', async ({ page }) => {
+  const cards = await openExample(page, 8);
+  const svg = await page.locator('.graph-canvas__mermaid > svg').elementHandle();
+  const camera = () => page.locator('.graph-camera__scene').evaluate(el => el.style.transform);
+  const before = await camera();
+  const sidebar = page.locator('.details [data-preview-id]');
+  const node = (name: string) => page.locator('.graph-canvas__mermaid .node').filter({ hasText: name });
+  const ids = Array.from({ length: 8 }, (_, i) => 'trip-1-phase-4-step-' + i);
+  const represented = () => page.locator('[data-preview-id]').evaluateAll(els =>
+    els.map(el => el.getAttribute('data-preview-id')).sort());
+  await expect(sidebar).toHaveText(['CLI', 'Logs', 'Check']);
+  await node('Verify depot').click();
+  await expect(sidebar).toHaveText(['Depot', 'CLI', 'Logs']);
+  await expect(cards.filter({ hasText: 'Submit trip leg' })).toContainText('North depot');
+  await checkLayout(page, 5);
+  await expect.poll(represented).toEqual(ids);
+  await node('Watch trip events').click();
+  await expect(sidebar).toHaveText(['Depot', 'CLI', 'Check']);
+  await expect(cards.filter({ hasText: '1042 received' })).toBeVisible();
+  await page.getByTitle('Move Logs preview to sidebar').click();
+  await expect(sidebar).toHaveText(['Depot', 'CLI', 'Logs']);
+  await page.getByTitle('Allow Logs preview near step').click();
+  await expect(sidebar).toHaveText(['Depot', 'CLI', 'Check']);
+  await page.getByRole('button', { name: 'Advance tick' }).click();
+  await expect.poll(represented).toEqual(ids.filter(id => id !== ids[2]));
+  await expect(cards.filter({ hasText: '1042 indexed' })).toBeVisible();
+  await checkLayout(page, 5);
+  expect(await camera()).toBe(before);
+  await page.getByRole('button', { name: 'Advance tick' }).click();
+  await expect.poll(represented).toEqual([]);
+  await expect(page.locator('.details')).toContainText('1042 saved');
+  expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
+});
+
+test('a crowded bookmark falls back on a phone and remembers the selection on return', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/workflows/trip?camera=v1~checks-8~LR~subflows~alternate~normal~10~trip-1-phase-4/trip-1-phase-4-checks~fit');
+  await waitForStableGraph(page);
+  await checkLayout(page, 5);
+  await page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Verify depot' }).click();
+  await expect(page.getByTitle('Move Check preview to sidebar')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkLayout(page, 0);
+  await expect(page.locator('.details [data-preview-id]')).toHaveCount(8);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await checkLayout(page, 5);
+  await expect(page.getByTitle('Move Check preview to sidebar')).toBeVisible();
 });
 
 test('a copied camera link reopens the five-step sample and its manual view', async ({ page }) => {

@@ -265,7 +265,7 @@ For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list'
 ```html
 <ng-template #evidence let-data>{{ data.message }}</ng-template>
 <mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
-  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence"
+  <mr-activity-previews #live overlay overflow="subset" [canvas]="canvas" [items]="items()" [content]="evidence"
     [(dismissedIds)]="dismissed" />
   <aside detail>
     <mr-activity-previews [items]="live.unplaced()" [content]="evidence" [(dismissedIds)]="dismissed" />
@@ -275,7 +275,12 @@ For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list'
 
 `overlay` projects into the viewport. `[canvas]` enables floating cards. Omit both and pass
 all items for a sidebar alone. Missing, offscreen and crowded anchors go to `unplaced()`.
-More than five fully visible eligible attempts send the whole set there. The inline list has no cap.
+With more than five fully visible, undismissed attempts, the default `overflow="sidebar"`
+puts them all there. Set `overflow="subset"` on the overlay to try the first four in
+input order plus one more. Map a selected node to its attempt and call
+`live.select(attemptId)`. The fifth candidate is the most recently selected eligible
+attempt outside the first four, falling back to the next in input order. Displaced
+attempts and those without room stay in `unplaced()`. Inline lists have no cap.
 Share `readonly dismissed = signal<readonly string[]>([])` across both instances, or omit
 both `[(dismissedIds)]` bindings to hide the controls. Moving a card or selected tab to
 the sidebar keeps it live in `unplaced()` until explicitly restored or finished. Restore
