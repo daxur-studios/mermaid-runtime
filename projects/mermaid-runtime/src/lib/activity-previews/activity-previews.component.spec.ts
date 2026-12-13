@@ -1,0 +1,111 @@
+import { Component, provideZonelessChangeDetection, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { GraphCanvasComponent } from '../graph-canvas/graph-canvas.component';
+import type { GraphRect } from '../graph-camera/graph-camera.component';
+import type { MermaidRuntime } from '../task-graph-model';
+import { ActivityPreviewsComponent } from './activity-previews.component';
+
+const area = { x: 0, y: 0, width: 1014, height: 549 };
+const canvas = {
+  renderStatus: () => ({ phase: 'stable' }),
+  minimapViewportRect: () => area,
+  minimapNodes: () => [
+    { id: 'a', rect: { x: 479, y: 208, width: 139, height: 51 } },
+    { id: 'b', rect: { x: 491, y: 290, width: 116, height: 51 } },
+  ],
+  cameraControlsPlacement: () => 'built-in',
+  showMinimap: () => false,
+  direction: () => 'LR',
+} as GraphCanvasComponent;
+
+type Item = MermaidRuntime.ActivityPreview<string>;
+const first: Item = { id: 'run/a 1', nodeId: 'a', label: 'Alpha', data: 'frame one', size: 'image' };
+const second: Item = { id: 'run/b 1', nodeId: 'b', label: 'Beta', data: 'row one', size: 'list' };
+
+@Component({
+  imports: [ActivityPreviewsComponent],
+  template: `
+    <div style="position: relative; width: 1014px; height: 549px">
+      <mr-activity-previews #layer [canvas]="canvas" [items]="items()" [content]="content"
+        [reserved]="reserved()" (itemSelected)="selection = $event.id" />
+    </div>
+    <aside><mr-activity-previews [items]="layer.unplaced()" [content]="content" /></aside>
+    <ng-template #content let-value let-preview="item" let-inline="inline">
+      <span [attr.data-id]="preview.id">{{ inline ? 'aside' : 'floating' }} {{ value }}</span>
+    </ng-template>`,
+})
+class Host {
+  readonly canvas = canvas;
+  readonly items = signal<Item[]>([first, second]);
+  readonly reserved = signal<GraphRect[]>([]);
+  readonly layer = viewChild.required<ActivityPreviewsComponent<string>>('layer');
+  selection = '';
+}
+
+describe('ActivityPreviewsComponent in a zoneless host', () => {
+  async function setup() {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    // The initial observer measurement arrives after the first paint.
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await fixture.whenStable();
+    return { fixture, host: fixture.componentInstance, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('partitions unknown anchors and honours additional host obstacles without duplicating data', async () => {
+    const { host, root, fixture } = await setup();
+    const missing = { id: 'missing', label: 'Hidden', data: 'hidden' };
+    host.items.set([missing, first, second]);
+    await fixture.whenStable();
+    expect(host.layer().unplaced()).toEqual([missing]);
+    expect(root.querySelector('aside')?.textContent).toContain('aside hidden');
+    expect(root.querySelectorAll('[data-id]').length).toBe(3);
+    host.reserved.set([area]);
+    await fixture.whenStable();
+    expect(host.layer().unplaced()).toEqual([missing, first, second]);
+    expect(root.querySelectorAll('aside [data-id]').length).toBe(3);
+    host.reserved.set([]);
+    await fixture.whenStable();
+    expect(root.querySelectorAll('aside [data-id]').length).toBe(1);
+  });
+
+  it('keeps the selected attempt across immutable updates and forgets it on retry', async () => {
+    const { host, root, fixture } = await setup();
+    root.querySelector<HTMLButtonElement>('[title="Enlarge Alpha preview"]')!.click();
+    await fixture.whenStable();
+    host.layer().select(second.id);
+    host.layer().select('unknown');
+    await fixture.whenStable();
+    expect(host.selection).toBe(second.id);
+    const panel = root.querySelector('[role=tabpanel]')!;
+    const tab = root.querySelector('[aria-selected=true]')!;
+    expect(panel.getAttribute('aria-labelledby')).toBe(tab.id);
+    expect(tab.id).not.toContain(second.id);
+    host.items.set([first, { ...second, data: 'row two' }]);
+    await fixture.whenStable();
+    expect(root.querySelector('[role=tabpanel]')).toBe(panel);
+    expect(panel.textContent).toContain('floating row two');
+    host.items.set([first, { ...second, id: 'run/b 2' }]);
+    await fixture.whenStable();
+    expect(panel.isConnected).toBeFalse();
+    expect(root.querySelector('[role=tabpanel]')?.textContent).toContain('floating frame one');
+  });
+
+  it('keeps every item in the sidebar when six anchors compete and closes completed dialogs', async () => {
+    const { host, root, fixture } = await setup();
+    const items = Array.from({ length: 6 }, (_, i) => ({ ...first, id: 'run/' + i }));
+    host.items.set(items);
+    await fixture.whenStable();
+    expect(root.querySelectorAll('aside [data-id]').length).toBe(6);
+    root.querySelector<HTMLButtonElement>('aside button')!.click();
+    await fixture.whenStable();
+    expect(root.querySelector('aside dialog[open]')?.textContent).toContain('floating frame one');
+    expect(root.querySelectorAll('[data-id]').length).toBe(6);
+    host.items.set(items.slice(1));
+    host.reserved.set([area]);
+    await fixture.whenStable();
+    expect(root.querySelector('dialog[open]')).toBeNull();
+    expect(root.querySelectorAll('aside [data-id]').length).toBe(5);
+  });
+});

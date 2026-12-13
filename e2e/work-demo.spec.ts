@@ -3,12 +3,14 @@ import { waitForStableGraph } from './fixtures/layout-probe';
 
 test('live child state updates without replacing the subgraph SVG', async ({ page }) => {
   await page.goto('/work-e2e');
-  await waitForStableGraph(page);
+  const overview = await waitForStableGraph(page);
   await page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Feature readiness' }).dblclick();
-  const generation = await waitForStableGraph(page);
+  const generation = await waitForStableGraph(page, overview);
+  const svg = await page.locator('.graph-canvas__mermaid > svg').elementHandle();
   const node = page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Assert environment' });
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Advance tick' }).click();
   await expect(node).toHaveClass(/\bdone\b/);
+  expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
   await expect(page.locator('mr-graph-canvas')).toHaveAttribute('data-render-generation', String(generation));
   await page.getByRole('button', { name: 'Back to overview' }).click();
   await waitForStableGraph(page, generation);

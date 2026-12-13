@@ -1,0 +1,66 @@
+<ng-template #title let-step>
+  @if (heading(); as custom) {
+    <ng-container [ngTemplateOutlet]="custom" [ngTemplateOutletContext]="{ $implicit: step }" />
+  } @else {
+    {{ step.label }}
+  }
+</ng-template>
+
+<ng-template #panel let-step let-items="items" let-group="group" let-inline="inline" let-large="large">
+  @let tabs = items.length > 1;
+  <header>
+    @if (tabs) {
+      <div role="tablist" aria-label="Active steps" (keydown)="onTabKey($event, items, step.id)">
+        @for (item of items; track item.id) {
+          <button type="button" role="tab" [id]="prefix + group + '-tab-' + $index" [attr.aria-selected]="item.id === step.id"
+            [attr.aria-controls]="prefix + group + '-panel'" [tabIndex]="item.id === step.id ? 0 : -1"
+            [title]="item.title ?? item.label" (click)="select(item.id)">
+            <ng-container [ngTemplateOutlet]="title" [ngTemplateOutletContext]="{ $implicit: item }" />
+          </button>
+        }
+      </div>
+    } @else {
+      <strong><ng-container [ngTemplateOutlet]="title" [ngTemplateOutletContext]="{ $implicit: step }" /></strong>
+    }
+    <button #sizeButton [attr.data-step]="step.id" class="activity-previews__expand" type="button" (click)="modalItem() ? zoom.close() : toggleSize(step)"
+      [title]="large ? 'Restore preview' : 'Enlarge ' + step.label + ' preview'">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="large ? 'M10 4v6H4M14 4v6h6M20 14h-6v6M10 20v-6H4' : 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6'"/>
+      </svg>
+    </button>
+  </header>
+  @for (current of [step]; track current.id) {
+    <div #body class="activity-previews__body" tabindex="0" [attr.role]="tabs ? 'tabpanel' : null"
+      [attr.id]="tabs ? prefix + group + '-panel' : null" [attr.aria-labelledby]="tabs ? prefix + group + '-tab-' + items.indexOf(current) : null"
+      [attr.data-step]="current.id" (scroll)="rememberScroll(current.id, body)">
+      <ng-container [ngTemplateOutlet]="content()" [ngTemplateOutletContext]="{ $implicit: current.data, item: current, inline: !!inline }" />
+    </div>
+  }
+</ng-template>
+
+@if (!canvas()) {
+  @for (item of items(); track item.id) {
+    @if (modalId() !== item.id) {
+      <section class="activity-previews__inline" [attr.aria-label]="item.label + ' activity'">
+        <ng-container [ngTemplateOutlet]="panel" [ngTemplateOutletContext]="{ $implicit: item, items: [item], inline: true }" />
+      </section>
+    }
+  }
+} @else if (!modalItem()) {
+  @for (card of cards(); track card.id) {
+    @if (card.highlight; as node) {
+      <span class="activity-previews__highlight" [style.left.px]="node.x" [style.top.px]="node.y"
+        [style.width.px]="node.width" [style.height.px]="node.height"></span>
+    }
+    <section class="activity-previews__bubble" [attr.aria-label]="card.step.label + ' preview'" [attr.data-target]="card.step.id"
+      [style.left.px]="card.box.x" [style.top.px]="card.box.y" [style.width.px]="card.box.width" [style.height.px]="card.box.height">
+      <span class="activity-previews__pointer" [attr.data-side]="card.box.side" [style.--offset]="card.offset + 'px'"></span>
+      <ng-container [ngTemplateOutlet]="panel" [ngTemplateOutletContext]="{ $implicit: card.step, items: card.items, group: $index, large: card.large }" />
+    </section>
+  }
+}
+<dialog #zoom class="activity-previews__bubble" aria-label="Enlarged preview" (close)="closeDialog()">
+  @if (modalItem(); as step) {
+    <ng-container [ngTemplateOutlet]="panel" [ngTemplateOutletContext]="{ $implicit: step, items: [step], large: true }" />
+  }
+</dialog>

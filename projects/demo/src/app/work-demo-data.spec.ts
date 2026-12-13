@@ -1,4 +1,4 @@
-import { buildSubflowNode, buildWorkDemo } from './work-demo-data';
+import { buildSubflowNode, buildWorkDemo, CHECKS_GROUP } from './work-demo-data';
 
 describe('Subflow progress', () => {
   it('keeps running children in graph order and ignores missing or stale values', () => {
@@ -18,5 +18,22 @@ describe('Subflow progress', () => {
     expect(sync(16.5).activeChildNodeProgresses).toEqual([50, 50]);
     expect(sync(17).activeChildNodeProgresses).toEqual([]);
     expect(sync(17).progressPercent).toBe(50);
+  });
+
+  it('joins all preview branches and stops at a failed wait without blocking sibling checks', () => {
+    for (const count of [3, 4, 5]) {
+      const sample = (tick: number, fail = false) => buildWorkDemo(1, 'local', tick, 'subflows', fail, false, false, count)
+        .nodes[4].subgraph!.nodes[0];
+      const group = sample(16.5);
+      expect(group.id).toBe(CHECKS_GROUP);
+      expect(group.subgraph!.transitions).toHaveSize(count);
+      expect(group.activeChildNodeProgresses).toHaveSize(count);
+      expect(sample(16.75).activeChildNodeProgresses).toHaveSize(count - 1);
+      expect(sample(17.25).subgraph!.nodes[count].status).toBe('running');
+      const stopped = sample(17, true).subgraph!.nodes;
+      expect(stopped[1].status).toBe('failed');
+      expect(stopped.slice(2, count).every(node => node.status === 'complete')).toBeTrue();
+      expect(stopped[count].status).toBe('undone');
+    }
   });
 });

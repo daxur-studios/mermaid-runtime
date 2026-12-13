@@ -336,6 +336,34 @@ export function readRandomLimit(flow: RandomFlow, fail: boolean): number {
   return fail ? flow.failTick : flow.endTick;
 }
 
+/** Only steps with meaningful evidence get a card in either demo. */
+export function hasActivity(step: Pick<MermaidRuntime.Node, 'type' | 'title'>, frames: boolean): boolean {
+  return (step.type === 'Playwright' && frames) || step.type === 'Kafka' ||
+    (step.type === 'SQL' && step.title.startsWith('Poll'));
+}
+
+/** Find the busiest reachable preview, preferring a mix of tools and then the earliest tick.
+ * A compact view can only show one phase at a time. Step starts are exclusive in buildRandomDemo.
+ */
+export function previewMoment(flow: RandomFlow, view: DemoView, fail: boolean) {
+  const limit = readRandomLimit(flow, fail);
+  const steps = flow.steps.filter(step => !step.skipped && hasActivity(step, true) && step.startTick + TICK_STEP < limit);
+  let best: { tick: number; path: string[]; count: number; tools: number } | null = null;
+  for (const { startTick, phase } of steps) {
+    const tick = startTick + TICK_STEP;
+    const compact = view === 'subflows';
+    const active = steps.filter(step => (!compact || step.phase === phase) &&
+      step.startTick < tick && tick < step.startTick + step.durationTicks);
+    const tools = new Set(active.map(step => step.type)).size;
+    const count = active.length;
+    if (!best || count > best.count || (count === best.count &&
+        (tools > best.tools || (tools === best.tools && tick < best.tick)))) {
+      best = { tick, path: compact ? [flow.phases[phase].id] : [], count, tools };
+    }
+  }
+  return best;
+}
+
 /**
  * Applies a demo tick to a generated graph: each step's status, progress and times.
  *

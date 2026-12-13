@@ -56,6 +56,7 @@ footer { padding: .45rem 1.5rem; font-size: .7rem; color: #8f9db6; }
 .activity { margin-bottom: 1rem; padding: .8rem; background: #192640; border: 1px solid #394e77; border-radius: .65rem; }
 .activity-bar, .browser-tab { display: flex; align-items: center; gap: .65rem; font-size: .78rem; }
 .activity-bar { justify-content: space-between; color: #a8caff; }
+.activity-bar small { flex: none; }
 .activity h3, .activity p { margin: .45rem 0; }
 .browser-frame { margin-top: .7rem; border-radius: .4rem; overflow: hidden; }
 .browser-tab { background: #d6def2; color: #273554; padding: .35rem .6rem; }
@@ -85,12 +86,24 @@ footer { padding: .45rem 1.5rem; font-size: .7rem; color: #8f9db6; }
   background: var(--app-color-pass);
 }
 .examples { display: flex; flex-wrap: wrap; gap: .4rem; }
+.parallel { display: flex; flex-wrap: wrap; gap: .4rem; }
+.parallel select { font-size: .78rem; }
+.routes { flex: none; }
+.routes table { min-width: 100%; font-size: .75rem; text-align: left; white-space: nowrap; border-spacing: 0; }
+.routes th, .routes td { padding: .45rem .6rem; border-bottom: 1px solid #303751; }
+.routes th { position: sticky; top: 0; background: #272e4b; color: #ccd5ff; }
 .open-active { margin-bottom: .6rem; }
 .caption { display: flex; gap: .4rem; align-items: center; padding: .5rem .25rem; }
 .caption i { width: 7px; height: 7px; border-radius: 50%; background: var(--app-color-pass); }
 .caption small { margin-left: auto; }
-.details .caption { display: none; }
-demo-trip-previews {
+.preview-icon { width: 17px; height: 17px; flex: none; stroke: #bcc5ff; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+mr-activity-previews {
+  --mr-activity-surface: #181c30;
+  --mr-activity-text: #eef1ff;
+  --mr-activity-accent: #969fff;
+}
+.details mr-activity-previews .activity { margin: .5rem 0; border: none; padding: 0; background: transparent; }
+mr-activity-previews[overlay] {
   .activity { margin: 0; border: none; padding: 0; background: transparent; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .activity-bar { padding: .45rem .25rem; font-size: .74rem; }
   .activity-bar small { font-size: .66rem; white-space: nowrap; }
@@ -109,4 +122,3 @@ demo-trip-previews {
   color: #bbc6e5;
   div { display: flex; justify-content: space-between; margin: 0 .7rem; border-bottom: 1px solid #262b42; }
 }
-.details .rows { overflow: auto; max-height: 9rem; }

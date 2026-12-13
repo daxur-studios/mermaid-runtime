@@ -49,7 +49,7 @@
     <label class="check"><input type="checkbox" [formControl]="controls.minimap"> Minimap</label>
     <label class="check"><input type="checkbox" [formControl]="controls.linkView"> Keep view in URL</label>
     <label class="check"><input type="checkbox" [formControl]="controls.inspector"> Step details</label>
-    @if (!stress && source() === 'trip') {
+    @if (!stress) {
       <label class="check"><input type="checkbox" [formControl]="controls.bubbles"> Previews near steps</label>
     }
   </div>
@@ -58,6 +58,8 @@
   <button class="primary" (click)="toggleRun()" [disabled]="browser.running()">{{ playing() ? 'Pause' : tick() === 0 ? 'Run simulation' : outcome() === 'Complete' || outcome() === 'Failed' ? 'Run again' : 'Resume' }}</button>
   <button (click)="advance()" [disabled]="browser.running() || playing() || outcome() === 'Complete' || outcome() === 'Failed'">Advance tick</button>
   @if (source() === 'random') {
+    <button (click)="previewRandom()" [disabled]="locked() || !moment()"
+      [title]="locked() ? 'Reset to preview again' : moment() ? 'Pause at the busiest moment for simulated previews' : 'No preview steps before this run ends'">Preview activity</button>
     <button (click)="finish()" [disabled]="tick() >= limit()">Jump to result</button>
   }
   <button (click)="reset()">Reset</button>
@@ -68,20 +70,21 @@
     @if (browser.running()) { <button (click)="cancelBrowser()">Cancel check</button> }
   }
   <span class="outcome" role="status">{{ outcome() }}</span>
-  <span class="muted">{{ totalSteps() }} total steps · {{ path().length ? (source() === 'random' ? 'inside a group' : '4 steps in subflow') : graph().nodes.length + ' overview nodes' }} · Tick {{ tick() }}</span>
+  <span class="muted">{{ totalSteps() }} total steps · {{ path().length ? (source() === 'random' ? 'inside a group' : level().length + ' steps in subflow') : graph().nodes.length + ' overview nodes' }} · Tick {{ tick() }}</span>
   <span class="legend"><i class="done"></i> Complete <i class="active"></i> Running <i class="skipped"></i> Skipped <i class="failed"></i> Failed</span>
 </section>
 <div class="graph-shell">
   <mr-graph-canvas #canvas
     [farZoomScale]="farZoom()" [mermaidConfig]="labelConfig()" [nodes]="graph().nodes" [transitions]="graph().transitions ?? null" [groups]="graph().groups ?? null"
     [groupFlow]="settings().groupFlow" [decorations]="decorations()" [nodeKinds]="nodeKinds()" [showTimes]="settings().times" [direction]="settings().direction" (directionChange)="controls.direction.setValue($event)" [path]="path()" [viewKey]="viewKey()" (graphPathChange)="onPathChange($event)" (renderSettled)="restoreBookmark(canvas)"
-    [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); layer.selectStep($event); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)"
+    [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); layer.select($event); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)"
     (nodeContextMenu)="openMenu($event)" [showDetail]="settings().inspector" [showMinimap]="settings().minimap"
     [followExecution]="settings().follow" [followParallel]="true" [activityPulses]="settings().motion" [showSubgraphPreview]="false"
     [rootLabel]="source() === 'random' ? 'Random graph' : 'Trip creation'" (keydown.escape)="canvas.closeContextMenu()">
-    <demo-trip-previews #layer overlay [canvas]="canvas" [steps]="previewSteps()" [content]="evidence" />
+    <mr-activity-previews #layer overlay [reserved]="reserved()" [canvas]="canvas" [items]="floating() ? previews() : []"
+      [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.id)" />
     @if (canvas.contextMenuTarget(); as target) {
-      <div overlay class="context-actions" aria-label="Step actions" [style.--menu-x]="menu().x + 'px'" [style.--menu-y]="menu().y + 'px'">
+      <div #actions overlay class="context-actions" aria-label="Step actions" [style.--menu-x]="menu().x + 'px'" [style.--menu-y]="menu().y + 'px'">
         <strong>{{ target.title }}</strong>
         <button (click)="inspect(target, canvas)">View step details</button>
         @if (target.subgraph) { <button (click)="canvas.enterSubgraph(target)">Open subflow</button> }
@@ -90,13 +93,12 @@
     }
     @if (settings().inspector) {
       <aside #details detail class="details" aria-label="Step details">
-        @if (activeGroup(); as group) {
-          <button class="open-active" (click)="canvas.enterSubgraph(group)">Open {{ group.title }} · {{ previewSteps().length }} active</button>
+        @for (entry of activeGroups(); track entry.group.id) {
+          <button class="open-active" (click)="canvas.enterSubgraph(entry.group)">Open {{ entry.group.title }} · {{ entry.count }} active</button>
         }
+        <mr-activity-previews [items]="floating() ? layer.unplaced() : previews()"
+          [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.id)" />
         @if (browser.running()) {
-          @if (!layer.shown()) {
-            <ng-container [ngTemplateOutlet]="evidence" [ngTemplateOutletContext]="{ $implicit: activities()[0] }" />
-          }
           <button (click)="cancelBrowser()">Cancel check</button>
         } @else if (canCheckBrowser()) {
           <section class="activity" aria-label="Local browser check">
@@ -110,15 +112,6 @@
             <label class="check"><input type="checkbox" [formControl]="controls.headed"> Headed Playwright</label>
             <button class="primary" (click)="checkBrowser(); details.scrollTop = 0">Run live check</button>
           </section>
-        }
-        @if (!browser.running() && !layer.shown()) {
-          @for (step of activities(); track step.id) {
-            <section class="activity" [attr.aria-label]="step.type + ' activity'">
-              <div class="activity-bar"><strong>{{ step.type }}</strong><small>Simulated · {{ playing() ? 'Running' : 'Paused' }}</small></div>
-              <h3>{{ step.title }}</h3>
-              <ng-container [ngTemplateOutlet]="evidence" [ngTemplateOutletContext]="{ $implicit: step }" />
-            </section>
-          }
         }
         @if (canvas.selectedNode(); as node) {
           <span class="eyebrow">{{ node.type }} · {{ node.status }}</span>
@@ -135,7 +128,14 @@
           @if (!locked() && !path().length) {
             <div class="examples">
               <button (click)="previewBrowser(); details.scrollTop = 0">Preview browser step</button>
-              @if (!stress) { <button (click)="previewParallel(); details.scrollTop = 0">Preview parallel steps</button> }
+              @if (!stress) {
+                <div class="parallel">
+                  <button (click)="previewParallel(); details.scrollTop = 0">Preview parallel steps</button>
+                  <select aria-label="Parallel steps" [formControl]="controls.parallelCount">
+                    @for (count of counts; track count) { <option [ngValue]="count">{{ count }} steps</option> }
+                  </select>
+                </div>
+              }
             </div>
           }
           <small class="preview-note">Reset to edit after a run starts.</small>
@@ -152,7 +152,18 @@
 </div>
 <footer>Pulses represent simulated step changes. The optional browser check runs on a local sample form.</footer>
 
-<ng-template #evidence let-step>
+<ng-template #previewHeading let-item>
+  <svg class="preview-icon" [attr.data-preview-id]="item.id" viewBox="0 0 24 24" aria-hidden="true">
+    @switch (item.data.type) {
+      @case ('Playwright') { <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.1m3 0h.1"/> }
+      @case ('SQL') { <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/> }
+      @default { <path d="M10 14L21 3M21 3l-6.5 18-4-8-8-4z"/> }
+    }
+  </svg>
+  {{ item.label }}
+</ng-template>
+
+<ng-template #evidence let-step let-inline="inline">
   @if (browser.running()) {
     <section class="activity live" aria-label="Live Playwright check">
       <div class="activity-bar"><strong>{{ browser.frame()?.action ?? 'Check legacy UI' }}</strong><small>{{ settings().headed ? 'Headed' : 'Headless' }} · {{ browser.age() }}s ago</small></div>
@@ -163,7 +174,11 @@
       </div>
     </section>
   } @else {
-    <div class="caption"><i></i>{{ step.title.split(': ')[0] }} <small>Simulated</small></div>
+    @if (inline) {
+      <div class="activity activity-bar">{{ step.title }} <small>Simulated · {{ playing() ? 'Running' : 'Paused' }}</small></div>
+    } @else {
+      <div class="caption"><i></i>{{ step.title.split(': ')[0] }} <small>Simulated</small></div>
+    }
     @switch (step.type) {
       @case ('Playwright') {
         <div class="browser-frame">
@@ -178,11 +193,24 @@
         </div>
       }
       @case ('Kafka') {
-        <p>{{ step.title.startsWith('Subscribe') ? 'Opening subscription' : step.title.startsWith('Await listener') ? 'Checking listener readiness' : step.title.startsWith('Close') ? 'Closing listeners' : 'Waiting for a matching message' }}</p>
+        <p>{{ step.title.startsWith('Subscribe') ? 'Opening subscription' : step.title.startsWith('Await listener') ? 'Checking listener readiness' : step.title.startsWith('Close') ? 'Closing listeners' : step.title.startsWith('Await depot') ? 'Waiting for a depot acknowledgement' : 'Waiting for a matching message' }}</p>
       }
       @case ('SQL') {
-        <p>Waiting for a matching cache row · retry every 5 s</p>
-        @if (source() === 'trip') {
+        @if (step.title.startsWith('Poll SQL routes')) {
+          <div class="routes">
+            <table aria-label="Simulated route candidates">
+              <thead><tr><th>Trip</th><th>Origin</th><th>Destination</th><th>Result</th></tr></thead>
+              <tbody>
+                @for (row of rows; track row) {
+                  <tr><td>{{ row }}</td><td>{{ settings().depot }}</td><td>Central station</td><td>No match</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p>Waiting for a matching cache row · retry every 5 s</p>
+        }
+        @if (!step.title.startsWith('Poll SQL routes')) {
           <div class="rows" aria-label="Simulated cache rows">
             @for (row of rows; track row) {
               <div><span>{{ row }}</span><span>No match</span></div>

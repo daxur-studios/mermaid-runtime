@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. [Trip now trials adaptive previews](../engineering-records/019_runner-review.md#2026-12-13--trip-preview-trial) with simulated parallel steps and a [local Playwright check](../engineering-records/019_runner-review.md#2026-12-12--local-browser-check). The runner fixes, per-path view memory, title wrapping, stack and progress changes, [camera links and parallel follow](../engineering-records/019_runner-review.md#2026-12-12--camera-links-and-parallel-follow) and narrated walkthroughs passed local checks. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
+Status: In progress. [Random graph](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) now exercises placement across seeds and layouts. Trip uses the [public activity previews component](../engineering-records/019_runner-review.md#2026-12-13--reusable-activity-previews) for [up to five concurrent previews](../engineering-records/019_runner-review.md#2026-12-13--five-parallel-checks) and a separate [local Playwright check](../engineering-records/019_runner-review.md#2026-12-12--local-browser-check). The runner fixes, per-path view memory, title wrapping, stack and progress changes, [camera links and parallel follow](../engineering-records/019_runner-review.md#2026-12-12--camera-links-and-parallel-follow) and narrated walkthroughs passed local checks. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -22,7 +22,8 @@ Status: In progress. [Trip now trials adaptive previews](../engineering-records/
 - [x] Make capture tooling optional and add the strict consumer, demo build and demo tests to CI.
 - [ ] Verify a fresh install and the hosted CI workflow with no private archive.
 - [x] Use the Mermaid configuration schema from a required peer. Check both viewers and the config in a strict TypeScript consumer without the optional Markdown peer.
-- [ ] Compile full Angular template examples from the README and shipped skill in a downstream project.
+- [x] Compile the activity preview example from the README against the built package with strict Angular template checks. Check the shipped skill has the same template.
+- [ ] Extend downstream compilation to the other README and skill examples.
 - [x] Reconcile breadcrumbs, selection, menu, rendered graph and path when the root changes. Test switching scenarios while two levels deep, stale paths, and valid paths that arrive before graph data. Keep status ticks free of navigation events.
 - [x] Retain each inline thumbnail SVG across status changes. Apply classes to the correct Mermaid IDs and discard stale asynchronous results. Test child SVG identity, colours and hiding the preview.
 - [x] Settle an empty canvas without a parser error and clear stale SVG and minimap state when asynchronous data is removed.
@@ -119,7 +120,13 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 - Follow the camera during a gesture. Reconsider grouping once movement settles. Require extra clearance to split again. Keep a manually enlarged group together until restored. Incoming frames and new rows never trigger regrouping.
 - Avoid pointing at an unrelated node when targets separate or leave view. Prefer a labelled panel with a way back to the step. Do not pan automatically. Keep the selected tab through updates and move selection predictably when its step finishes.
 
-**Open.** Test more than two active steps, repeated tool names, wide tables, distant anchors and nested graphs before exposing this in the library. Evaluate edge crossings and user dismissal separately from node collisions.
+**Trial extended.** [Five parallel checks](../engineering-records/019_runner-review.md#2026-12-13--five-parallel-checks) cover nested navigation, repeated tools, separate tab groups, wide tables, early completion and small screens. A direction preference keeps outgoing lines visible in this example.
+
+**Implemented.** [Reusable activity previews](../engineering-records/019_runner-review.md#2026-12-13--reusable-activity-previews) accept host templates, optional reserved areas and independent attempt and node ids. The same component works in a sidebar without the canvas. Trip owns the sample camera, labels, evidence and execution.
+
+**Implemented.** [Generated activity previews](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) jump to a reproducible busy point. The overlay checks rendered edge bounds and the breadcrumb. The demo reserves the projected actions menu.
+
+**Next.** Evaluate per-attempt dismissal and whether to float a subset when more than five anchors are visible. Check whether long curved paths reserve too much space.
 
 ## 4. Keep agent guidance accurate
 

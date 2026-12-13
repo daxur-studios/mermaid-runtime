@@ -47,6 +47,17 @@ const phases: PhaseDefinition[] = [
 
 export const DEMO_END = 24;
 
+/** The paused example can add three more branches to the two ordinary waits. */
+export const PARALLEL_COUNTS = [2, 3, 4, 5] as const;
+/** The nested sample groups concurrent checks and their join one level deeper. */
+export const CHECKS_GROUP = 'trip-1-phase-4-checks';
+/** Additional synthetic activities deliberately reuse tools with different evidence. */
+const EXTRA_CHECKS: StepDefinition[] = [
+  phases[4].steps[0],
+  { title: 'Poll SQL routes', type: 'SQL', detail: 'Compare the candidate routes for the new trip.' },
+  { title: 'Await depot event', type: 'Kafka', detail: 'Wait for the depot to acknowledge the trip.' },
+];
+
 /** Tick at which the failing scenario's SQL wait gives up and the run stops. */
 export const DEMO_FAIL_TICK = 17;
 
@@ -115,7 +126,7 @@ export function buildSubflowNode(id: string, title: string, detail: string, chil
 }
 
 /** Pure synthetic fixture; IDs stay stable across ticks, views, and environments. */
-export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick: number, view: DemoView, fail: boolean, longLabels = false, commands = false, browserInParallel = false): MermaidRuntime.Graph {
+export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick: number, view: DemoView, fail: boolean, longLabels = false, commands = false, parallelSample = 0): MermaidRuntime.Graph {
   const nodes: MermaidRuntime.Node[] = [];
   const transitions: MermaidRuntime.Transition[] = [];
   const groups: MermaidRuntime.NodeGroup[] = [];
@@ -125,17 +136,20 @@ export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick:
     for (let phase = 0; phase < phases.length; phase++) {
       const definition = phases[phase];
       const phaseId = `trip-${trip + 1}-phase-${phase}`;
-      const childNodes = definition.steps.map((definitionStep, index): MermaidRuntime.Node => {
-        // The paused comparison substitutes one browser check for the message wait.
-        const step = browserInParallel && phase === 4 && index === 0
-          ? { title: 'Verify trip in UI', type: 'Playwright', detail: 'Check the trip entry while polling the cache. Both checks are simulated.' }
-          : definitionStep;
-        // The first two synchronization steps are concurrent; their join starts next.
-        const start = phase * 4 + (phase === 4 ? Math.max(0, index - 1) : index);
+      const sample = phase === 4 && parallelSample >= 2;
+      const steps = sample ? [
+        { title: 'Verify trip in UI', type: 'Playwright', detail: 'Check the trip entry while polling the cache. Both checks are simulated.' },
+        definition.steps[1], ...EXTRA_CHECKS.slice(0, parallelSample - 2), ...definition.steps.slice(2),
+      ] : definition.steps;
+      const branches = phase === 4 ? steps.length - 2 : 1;
+      const childNodes = steps.map((step, index): MermaidRuntime.Node => {
+        const start = phase * 4 + Math.max(0, index - branches + 1);
+        // Finish the message wait early to exercise a shrinking tab group.
+        const duration = sample && index === 2 && branches > 2 ? 0.75 : 1;
         const skipped = environment === 'dev' && phase === 1;
         const failed = fail && phase === 4 && index === 1 && tick >= DEMO_FAIL_TICK;
-        const blocked = fail && tick >= DEMO_FAIL_TICK &&(phase > 4 || (phase === 4 && index > 1));
-        const status = skipped ? 'skipped' : failed ? 'failed' : blocked ? 'undone' : tick >= start + 1 ? 'complete' : tick > start ? 'running' : 'undone';
+        const blocked = fail && tick >= DEMO_FAIL_TICK && (phase > 4 || (phase === 4 && index >= branches));
+        const status = skipped ? 'skipped' : failed ? 'failed' : blocked ? 'undone' : tick >= start + duration ? 'complete' : tick > start ? 'running' : 'undone';
         const startedMs = anchorMs + start * SIM_MS_PER_TICK;
         const stepMs = failed ? TIMEOUT_STEP_MS : syntheticStepMs(phase, index);
         const finished = status === 'complete' || status === 'failed';
@@ -147,24 +161,30 @@ export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick:
           id: `${phaseId}-step-${index}`, title: longLabels ? buildLongTitle(step) : step.title, subtitle: commands ? buildCommand(step) : null, type: step.type, status,
           detail: skipped ? 'Skipped: local-only preparation is ineligible in shared dev.' : blocked ? 'Blocked: the SQL cache wait failed. This synthetic scenario stops at the failure.' : step.detail,
           error: failed ? 'Synthetic timeout: no matching cache row after 30 seconds.' : null,
-          progressPercent: status === 'running' ? Math.round((tick - start) * 100) : status === 'complete' ? 100 : null,
+          progressPercent: status === 'running' ? Math.round((tick - start) / duration * 100) : status === 'complete' ? 100 : null,
         };
       });
       const childEdges: MermaidRuntime.Transition[] = phase === 4
-        ? [{ from: childNodes[0].id, to: childNodes[2].id }, { from: childNodes[1].id, to: childNodes[2].id }, { from: childNodes[2].id, to: childNodes[3].id }]
+        ? [...childNodes.slice(0, branches).map(node => ({ from: node.id, to: childNodes[branches].id })),
+          { from: childNodes[branches].id, to: childNodes[branches + 1].id }]
         : childNodes.slice(1).map((node, i) => ({ from: childNodes[i].id, to: node.id }));
       if (view === 'subflows') {
-        nodes.push(buildSubflowNode(phaseId, definition.title, `Trip ${trip + 1}: four steps. Double-click to inspect this invocation.`, childNodes, childEdges));
+        const phaseNode = buildSubflowNode(phaseId, definition.title, `Trip ${trip + 1}: ${childNodes.length} steps. Double-click to inspect this invocation.`, childNodes, childEdges);
+        if (branches > 2) {
+          const checks = buildSubflowNode(CHECKS_GROUP, 'Concurrent checks', 'Verify the trip before capturing its identifier.', childNodes.slice(0, -1), childEdges.slice(0, -1));
+          const last = childNodes[branches + 1];
+          phaseNode.subgraph = { nodes: [checks, last], transitions: [{ from: checks.id, to: last.id }] };
+        }
+        nodes.push(phaseNode);
         if (previous) transitions.push({ from: previous, to: phaseId });
         previous = phaseId;
       } else {
         nodes.push(...childNodes);
         transitions.push(...childEdges);
         if (previous) {
-          transitions.push({ from: previous, to: childNodes[0].id });
-          if (phase === 4) transitions.push({ from: previous, to: childNodes[1].id });
+          for (const branch of childNodes.slice(0, branches)) transitions.push({ from: previous, to: branch.id });
         }
-        previous = childNodes[3].id;
+        previous = childNodes[childNodes.length - 1].id;
         if (view === 'grouped') groups.push({ id: phaseId, label: `${trips > 1 ? `Trip ${trip + 1} / ` : ''}${definition.title}`, nodeIds: childNodes.map(n => n.id) });
       }
     }

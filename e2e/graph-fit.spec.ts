@@ -16,7 +16,9 @@ test('drill-down, return, resize and changing the fixture fit automatically', as
   await page.locator(NODES).filter({ hasText: 'Feature readiness' }).dblclick();
   generation = await waitForStableGraph(page, generation);
   await expectWholeGraph(page);
+  const fitted = await transform();
   await page.getByTitle('Zoom in').click();
+  await expect.poll(transform).not.toBe(fitted);
   const manual = await transform();
   await page.getByRole('button', { name: 'Advance tick' }).click();
   await expect(page.locator(NODES + '.running')).toHaveCount(1);
@@ -72,9 +74,12 @@ test('inline thumbnails update status in place and disappear when disabled', asy
   const original = await preview.elementHandle();
   const active = preview.locator('.node.running circle');
   const colour = await active.evaluate(circle => getComputedStyle(circle).fill);
+  const completed = await preview.locator('.node.done circle').evaluate(circle => getComputedStyle(circle).fill);
+  expect(completed).not.toBe(colour);
   await page.getByRole('button', { name: 'Step forward' }).click();
   await expect(preview.locator('.node.done')).toHaveCount(2);
-  expect(await preview.locator('.node.done circle').last().evaluate(circle => getComputedStyle(circle).fill)).not.toBe(colour);
+  // The status class changes before the fill transition finishes.
+  await expect(preview.locator('.node.done circle').last()).toHaveCSS('fill', completed);
   expect(await preview.evaluate((svg, first) => svg === first, original)).toBe(true);
   expect(await waitForStableGraph(page)).toBe(previewGeneration);
   await toggle.uncheck();

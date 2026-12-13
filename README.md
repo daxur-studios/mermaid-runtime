@@ -27,6 +27,14 @@ with up to 240 steps.
 ### Reproduce a generated workflow
 
 Click **Random graph** on Trip E2E. Pick a size and compact, grouped or flat view.
+**Preview activity** pauses at the busiest reachable moment with simulated browser,
+Kafka and SQL polling evidence. Compact view opens the busiest single group.
+Try [two checks](http://localhost:4200/workflows/trip?seed=4242&size=small&view=subflows)
+or [four checks](http://localhost:4200/workflows/trip?seed=43&size=large&view=subflows).
+Use **Reset** to try another scenario. The button is disabled if no eligible step
+runs before the selected outcome. **Options → Previews near steps** switches
+between floating previews with fallback and the sidebar alone.
+
 Choose a failure for a tool present in that graph, then **Run simulation** or **Jump to result**.
 Open the red group and select the red step to see the cause. **Options** holds
 layout, speed, pulses, long labels, command lines, icons, timing, the minimap and the inspector.
@@ -81,6 +89,10 @@ Also relies on Angular Material's M3 design tokens (`--mat-sys-primary`, `--mat-
 
 Optional decorative variables (grid/background effect colours, sizes, hover overlay, and stacked subgraph card defaults `--mr-stack-card-fill` / `--mr-stack-card-stroke`) all ship with sane defaults — see `graph-canvas.component.scss` if you want to override them.
 
+On `mr-activity-previews`, set `--mr-activity-surface`, `--mr-activity-text` and
+`--mr-activity-accent` for the card background, text and outline. They default to
+Material surface-container, on-surface and primary tokens with dark-theme fallbacks.
+
 ## Core components
 
 ### `TaskGraphComponent` — drop-in viewer
@@ -131,6 +143,53 @@ canvas's exposed signals through a template ref (`#canvas`):
   <my-custom-inspector detail [node]="canvas.selectedNode()" />
 </mr-graph-canvas>
 ```
+
+### Activity previews
+
+Import `ActivityPreviewsComponent` and `GraphCanvasComponent` in your Angular component.
+In this example the graph contains a node with id `check`. The app keeps a single
+source of evidence even when the user pans the node out of view.
+
+```typescript
+readonly items = signal<readonly MermaidRuntime.ActivityPreview<{ message: string }>[]>([
+  { id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list', data: { message: 'Waiting' } },
+]);
+```
+
+```html
+<ng-template #evidence let-data>{{ data.message }}</ng-template>
+<mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
+  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence" />
+  <aside detail>
+    <mr-activity-previews [items]="live.unplaced()" [content]="evidence" />
+  </aside>
+</mr-graph-canvas>
+```
+
+- The `overlay` attribute projects into the viewport. `[canvas]` enables floating cards.
+  Omit both and bind all items to render an inline list anywhere, without a graph.
+  Give the enclosing sidebar a height and `overflow: auto` for long lists.
+- Supply one item per active attempt in graph order. Use a unique stable `id` for the
+  attempt and a fresh id on retry. `nodeId` defaults to `id` and refers to the current
+  graph level. Keep `label` short and distinct. Optional `title` supplies the tab tooltip.
+  Pick `image`, `list`, `table` or `compact` (default) for the preferred size.
+- Nearby previews can share a card. Tab selection moves the pointer. Use
+  `live.select(attemptId)` to bring a tab forward. `(itemSelected)` emits the item
+  on selection or enlargement. Enlarge opens a dialog when the card cannot grow in place.
+- `live.unplaced()` returns items without a card or tab, including missing, partially
+  visible and crowded anchors. If more than five attempts are fully visible the entire
+  set uses the sidebar. Inline lists have no such limit. Use `[reserved]` for extra
+  obstacles as `GraphRect[]` relative to the viewport in CSS pixels. The overlay never
+  pans or zooms. It reserves the bounds of rendered Mermaid paths, edge labels and
+  the breadcrumb. A long curved edge can leave less room for cards than its visible line suggests.
+- `[content]` receives the host data implicitly. Add `let-item="item"` for metadata
+  and `let-inline="inline"` for sidebar styling. An optional `[heading]` template
+  receives the item for custom icons and labels. Keep subscriptions in the host
+  because templates can remount. Supply immutable updates with sanitised content,
+  reject stale frames and remove items on completion or cancellation.
+
+See [Trip](projects/demo/src/app/pages/work-e2e.page.html) for images, tables,
+simultaneous checks and a switch between floating and sidebar presentation.
 
 ### Custom context menu
 
@@ -450,12 +509,21 @@ poll. Enlarge a card or zoom out to try tabs. Arrow keys switch the pointer and
 outline between steps. Scroll the SQL list and restore the card. **Advance tick**
 twice to finish both checks. **Reset** restores the ordinary Kafka and SQL pair.
 
+Select **3 steps**, **4 steps** or **5 steps** beside the button before opening
+the example to try nested checks. At five steps, compare the cache list with
+the wide routes table, enlarge Playwright and switch tabs with the arrow keys,
+Home or End. The first tick finishes one Kafka wait. The next finishes the
+remaining checks. Previews that cannot fit beside their nodes appear in Step
+details. The sample uses simulated data and never opens a browser. With
+**Keep view in URL** enabled, a copied link opens the same sample size and
+camera position at the initial paused tick.
+
 For one simulated check, choose **Preview browser step**, open **Feature readiness**
 and advance three ticks. **Show simulated frames** enables browser previews during
 playback. Collapse the group, pan the steps out of view or turn off **Options →
 Previews near steps** to use Step details. When an enlarged preview cannot fit
-beside a node it opens in a dialog. Press Escape to return. These are demo features
-using the canvas overlay and details slots. They add no library inputs.
+beside a node it opens in a dialog. Press Escape to return. Trip uses the public
+[activity previews component](#activity-previews) for both layouts.
 
 ### Local browser check
 
@@ -618,6 +686,11 @@ The workspace has separate library, demo and browser checks.
   Set `GRAPH_ROUNDS` to increase the five fresh large graphs in the loop.
   Use `npx --no-install playwright show-report` for the seeded screenshot attachments.
   Bounds, node counts, icons and outcomes are asserted independently of the images.
+- `npm run test:e2e -- random-previews.spec.ts` checks concurrent steps across
+  sizes and layouts. Set `PREVIEW_ROUNDS` to add consecutive seeds starting at zero.
+  Run `node scripts/preview-gallery.mjs` afterwards and open `artifacts/graphs/previews.html`
+  to compare saved screenshots. Pass the local demo origin as the first argument
+  if it differs from `http://localhost:4200`. The gallery includes previous captures.
 
 Install Playwright's Chromium build once after `npm install`:
 

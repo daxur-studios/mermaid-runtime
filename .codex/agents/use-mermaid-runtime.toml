@@ -252,6 +252,30 @@ imports: [GraphCanvasComponent, GraphInspectorComponent]
 </mr-graph-canvas>
 ```
 
+## Live evidence
+
+Import `ActivityPreviewsComponent` from `@daxur-studios/mermaid-runtime` in the standalone host.
+Use a `readonly MermaidRuntime.ActivityPreview<T>[]` signal for active attempts in graph order.
+For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list', data: { message: 'Waiting' } }`.
+
+```html
+<ng-template #evidence let-data>{{ data.message }}</ng-template>
+<mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
+  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence" />
+  <aside detail>
+    <mr-activity-previews [items]="live.unplaced()" [content]="evidence" />
+  </aside>
+</mr-graph-canvas>
+```
+
+`overlay` projects into the viewport. `[canvas]` enables floating cards. Omit both and pass
+all items for a sidebar alone. Missing, offscreen and crowded anchors go to `unplaced()`.
+More than five fully visible attempts sends the whole set there. The inline list has no cap.
+Give each attempt a unique stable id. `nodeId` defaults to that id. Size options are
+`image`, `list`, `table` and `compact` (default). The template receives `data` implicitly
+and exposes `let-item="item"` and `let-inline="inline"`. The host owns the subscription,
+replaces sanitised data on each update and removes finished attempts. Templates can remount.
+
 ## Node context menu
 
 A right-click on a node is intercepted (browser default suppressed) and emits

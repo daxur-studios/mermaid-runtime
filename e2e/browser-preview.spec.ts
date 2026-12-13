@@ -16,11 +16,17 @@ async function openTrip(page: Page, origin: string) {
   }
 }
 
+/** A double-click can return before the new generation replaces the overview. */
+async function enterReadiness(page: Page) {
+  const overview = await waitForStableGraph(page);
+  await page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Feature readiness' }).dblclick();
+  return waitForStableGraph(page, overview);
+}
+
 test('real Chromium actions update one graph and the last frame clears on success', async ({ page, baseURL }) => {
   const server = await openTrip(page, baseURL!);
   try {
-    await page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Feature readiness' }).dblclick();
-    const generation = await waitForStableGraph(page);
+    const generation = await enterReadiness(page);
     const svg = await page.locator('.graph-canvas__mermaid > svg').elementHandle();
     const step = page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Check legacy UI' });
     await page.getByRole('button', { name: 'Run live check' }).press('Enter');
@@ -74,8 +80,7 @@ test('leaving readiness disconnects the active capture before the next level', a
   const server = await openTrip(page, baseURL!);
   try {
     const step = page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Feature readiness' });
-    await step.dblclick();
-    const generation = await waitForStableGraph(page);
+    const generation = await enterReadiness(page);
     let disconnected = false;
     server.once('request', (_request: unknown, response: import('node:http').ServerResponse) => {
       response.once('close', () => { disconnected = true; });
@@ -102,7 +107,7 @@ test('switching live preview surfaces keeps one check and one image', async ({ p
   try {
     await page.getByRole('button', { name: 'Run live check' }).click();
     await page.getByRole('button', { name: /Open Feature readiness/ }).click();
-    await expect(page.locator('section.bubble img')).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator('section.activity-previews__bubble img')).toBeVisible({ timeout: 12_000 });
     await page.getByRole('button', { name: 'Options', exact: true }).click();
     await page.getByLabel('Previews near steps').uncheck();
     await expect(page.locator('.details img')).toHaveCount(1);

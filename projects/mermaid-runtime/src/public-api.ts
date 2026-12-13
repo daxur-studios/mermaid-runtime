@@ -1,4 +1,5 @@
 export * from './lib/task-graph.component';
+export { ActivityPreviewsComponent } from './lib/activity-previews/activity-previews.component';
 export * from './lib/graph-canvas/graph-canvas.component';
 export * from './lib/graph-breadcrumb/graph-breadcrumb.component';
 export * from './lib/graph-inspector/graph-inspector.component';

@@ -16,6 +16,22 @@
  * See `docs/draft/033_task-graph-library-extraction.md` for the extraction plan.
  */
 export namespace MermaidRuntime {
+  /** One active attempt and its host-owned content, independent of the graph model. */
+  export interface ActivityPreview<T = unknown> {
+    /** Stable and unique for the lifetime of this attempt, including across frame updates. */
+    id: string;
+    /** Anchor in the current graph level. Defaults to the attempt id. */
+    nodeId?: string;
+    /** Short, distinct tab label. */
+    label: string;
+    /** Longer description for the tab tooltip. Defaults to the label. */
+    title?: string;
+    /** Preferred screen-space shape. Defaults to compact. */
+    size?: 'image' | 'list' | 'table' | 'compact';
+    /** Supplied to the host's content template as its implicit value. */
+    data: T;
+  }
+
   /** Viewport centre as fractions of the graph dimensions, plus absolute zoom. */
   export interface GraphView {
     centerX: number;

@@ -49,6 +49,10 @@ that already applies `mat.theme(...)` has them.
 (generic pan/zoom), `TaskGraphReplayComponent` (timeline playback), `GraphCardComponent` and
 `GraphCardListComponent` (run lists and boards).
 
+`ActivityPreviewsComponent` shows host-provided content beside active nodes or in
+a sidebar. Use the [floating and inline example](https://github.com/daxur-studios/mermaid-runtime#activity-previews)
+to keep unplaced steps visible when the graph is crowded.
+
 ## Documentation
 
 The full guide — groups, stacked subgraph cards, drill-down, the inspector ref loader and every

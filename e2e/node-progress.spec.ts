@@ -54,16 +54,19 @@ test('overall progress follows the border at normal and distant zoom without rep
     await page.getByTitle('Zoom in').click();
     return (await measureTrace(node)).borderPx;
   }).toBeGreaterThan(MIN_TRACE_PX);
-  const close = await measureTrace(node);
-  expect(close.tracePx).toBeCloseTo(close.borderPx);
-  expect(close.percent).toBeCloseTo(0.25);
+  // The border width transitions independently of the screen-space minimum.
+  await expect.poll(async () => {
+    const close = await measureTrace(node);
+    return close.tracePx - close.borderPx;
+  }).toBeCloseTo(0);
+  expect((await measureTrace(node)).percent).toBeCloseTo(0.25);
   await page.getByRole('button', { name: 'Advance tick' }).click();
   await expect.poll(async () => (await measureTrace(node)).percent).toBeCloseTo(0.5);
   await expect.poll(async () => {
     await page.getByTitle('Zoom out').click();
     return (await measureTrace(node)).borderPx;
   }, { intervals: [100] }).toBeLessThan(MIN_TRACE_PX);
-  expect((await measureTrace(node)).tracePx).toBeCloseTo(MIN_TRACE_PX);
+  await expect.poll(async () => (await measureTrace(node)).tracePx).toBeCloseTo(MIN_TRACE_PX);
   await page.locator('mr-graph-canvas').evaluate(canvas => {
     canvas.style.setProperty('--mr-progress-color', 'teal');
     canvas.style.setProperty('--mr-progress-min-width', '4px');

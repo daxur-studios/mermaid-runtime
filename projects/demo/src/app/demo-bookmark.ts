@@ -24,7 +24,7 @@ const DECIMAL_PLACES = 6;
 /** Reject oversized links before splitting path segments. */
 const MAX_LINK_LENGTH = 512;
 /** Only synthetic group IDs may be shared. */
-const GROUP_ID = /^(?:trip-\d+-phase-\d+|rnd-\d+-p\d+)$/;
+const GROUP_ID = /^(?:trip-\d+-phase-\d+|trip-1-phase-4-checks|rnd-\d+-p\d+)$/;
 
 /** Encode a versioned location without serialising labels, step data or run state. */
 export function encodeBookmark(key: string, { layout, path, camera }: DemoBookmark): string {

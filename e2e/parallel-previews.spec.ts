@@ -1,22 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForStableGraph } from './fixtures/layout-probe';
 
-async function openExample(page: Page) {
+async function openExample(page: Page, count = 2) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/workflows/trip');
   const generation = await waitForStableGraph(page);
+  if (count !== 2) await page.getByLabel('Parallel steps', { exact: true }).selectOption({ label: count + ' steps' });
   await page.getByRole('button', { name: 'Preview parallel steps' }).click();
   await waitForStableGraph(page, generation);
-  const cards = page.locator('section.bubble');
+  const cards = page.locator('section.activity-previews__bubble');
   await expect(cards).toHaveCount(2);
   return cards;
 }
 
 async function checkPointer(page: Page, title: string) {
-  const pointer = await page.locator('.pointer').boundingBox();
-  const target = await page.locator('.graph-canvas__mermaid .node').filter({ hasText: title }).boundingBox();
-  expect(pointer!.x + pointer!.width).toBeLessThan(target!.x);
-  expect(Math.abs(pointer!.y + pointer!.height / 2 - (target!.y + target!.height / 2))).toBeLessThan(6);
+  // The tab event and Angular's next painted pointer can span two browser frames.
+  await expect.poll(async () => {
+    const pointer = await page.locator('.activity-previews__pointer').boundingBox();
+    const target = await page.locator('.graph-canvas__mermaid .node').filter({ hasText: title }).boundingBox();
+    if (!pointer || !target || pointer.x + pointer.width >= target.x) return Infinity;
+    return Math.abs(pointer.y + pointer.height / 2 - (target.y + target.height / 2));
+  }).toBeLessThan(6);
 }
 
 test('enlarge, switch and restore preserve the graph and each scrolling preview', async ({ page }) => {
@@ -35,7 +39,7 @@ test('enlarge, switch and restore preserve the graph and each scrolling preview'
   await expect(sql).toHaveAttribute('aria-selected', 'true');
   await checkPointer(page, 'Poll SQL cache');
   expect(await cards.boundingBox()).toEqual(bounds);
-  const list = page.locator('.body:has(.rows)');
+  const list = page.locator('.activity-previews__body:has(.rows)');
   await list.hover();
   await page.mouse.wheel(0, 90);
   await expect.poll(() => list.evaluate(el => el.scrollTop)).toBe(90);
@@ -92,8 +96,31 @@ test('a single preview with no space to grow enlarges on request and closes on E
   await page.keyboard.press('Escape');
   await expect(enlarge).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('section.bubble')).toHaveCount(0);
+  await expect(page.locator('section.activity-previews__bubble')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Playwright activity' })).toContainText('North depot');
+});
+
+test('the host panel can enlarge evidence on its own and restore the same active graph', async ({ page }) => {
+  const cards = await openExample(page);
+  const svg = await page.locator('.graph-canvas__mermaid > svg').elementHandle();
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  const floating = page.getByLabel('Previews near steps');
+  await floating.uncheck();
+  await expect(cards).toHaveCount(0);
+  const panel = page.getByRole('region', { name: 'SQL activity' });
+  const enlarge = panel.getByTitle('Enlarge SQL preview');
+  await enlarge.click();
+  await expect(page.getByRole('dialog')).toContainText('No match');
+  await expect(page.locator('.rows')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(enlarge).toBeFocused();
+  await expect(panel).toContainText('No match');
+  await floating.check();
+  // Closing Options restores the original height and space for two cards.
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(page.locator('.details .rows')).toHaveCount(0);
+  expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
 });
 
 test('the opening comparison stays in view when a desktop becomes a phone', async ({ page }) => {
@@ -107,4 +134,126 @@ test('the opening comparison stays in view when a desktop becomes a phone', asyn
   await expect(nodes).toHaveCount(4);
   // Chromium rounds SVG intersection ratios just below one at fractional scale.
   for (const node of await nodes.all()) await expect(node).toBeInViewport({ ratio: 0.99999 });
+});
+
+/** Check actual SVG and overlay extents, including the wrapped phone breadcrumb. */
+async function checkLayout(page: Page, expected: number) {
+  await expect.poll(() => page.locator('.graph-canvas__viewport').evaluate((viewport, count) => {
+    const area = viewport.getBoundingClientRect();
+    const cards = Array.from(viewport.querySelectorAll('section.activity-previews__bubble'));
+    const nodes = Array.from(viewport.querySelectorAll('.graph-canvas__mermaid .node'));
+    const controls = Array.from(viewport.querySelectorAll('.graph-breadcrumb, .graph-camera__controls'));
+    const touches = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const steps = cards.reduce((sum, card) => sum + (card.querySelectorAll('[role=tab]').length || 1), 0);
+    if (steps !== count) return 'shown ' + steps;
+    for (const item of [...nodes, ...cards]) {
+      const rect = item.getBoundingClientRect();
+      if (rect.left < area.left || rect.top < area.top || rect.right > area.right || rect.bottom > area.bottom) return 'clipped';
+      if ([...cards, ...controls].some(el => el !== item && touches(rect, el.getBoundingClientRect()))) return 'collision';
+    }
+    for (const card of cards) {
+      const bounds = card.getBoundingClientRect();
+      if (Array.from(card.querySelectorAll('button')).some(el => el.getBoundingClientRect().right > bounds.right)) return 'hidden button';
+      const edge = card.querySelector('.activity-previews__pointer')?.getAttribute('data-side');
+      if (edge !== 'right') return 'card over outgoing edges';
+    }
+    return 'clear';
+  }, expected)).toBe('clear');
+}
+
+for (const count of [3, 4, 5]) {
+  test(count + ' nested checks keep the join clear and return through both levels', async ({ page }) => {
+    const cards = await openExample(page, count);
+    await expect(page.locator('.graph-canvas__mermaid .node.running')).toHaveCount(count);
+    await checkLayout(page, count);
+    const trail = page.getByRole('navigation', { name: 'Subgraph path' });
+    await trail.getByRole('button', { name: 'Parallel synchronization' }).click();
+    await waitForStableGraph(page);
+    await expect(cards).toHaveCount(0);
+    await expect(page.locator('.details .activity')).toHaveCount(count);
+    await page.getByRole('button', { name: 'Open Concurrent checks · ' + count + ' active' }).click();
+    await waitForStableGraph(page);
+    await expect(page.locator('.graph-canvas__mermaid .node.running')).toHaveCount(count);
+    await page.getByRole('button', { name: 'Back to overview' }).click();
+    await expect(page.getByRole('button', { name: 'Open Parallel synchronization · ' + count + ' active' })).toBeVisible();
+    await page.getByRole('region', { name: 'Simulation controls' }).getByRole('button', { name: 'Reset' }).click();
+    await expect(page.locator('.details .activity')).toHaveCount(0);
+    await expect(page.locator('.runbar')).toContainText('24 total steps');
+  });
+}
+
+test('five checks retain independent tabs and table scroll as other steps complete', async ({ page }) => {
+  const cards = await openExample(page, 5);
+  const svg = await page.locator('.graph-canvas__mermaid > svg').elementHandle();
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  await tab('Cache').click();
+  await tab('Depot').click();
+  await expect(tab('Cache')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Poll SQL routes' }).click();
+  await expect(tab('Routes')).toHaveAttribute('aria-selected', 'true');
+  const table = page.locator('.activity-previews__body:has(table)');
+  const position = () => table.evaluate(el => [el.scrollLeft, el.scrollTop]);
+  await table.evaluate(el => el.scrollTo(38, 82));
+  await expect.poll(position).toEqual([38, 82]);
+  await tab('Depot').click();
+  await tab('Routes').click();
+  await expect.poll(position).toEqual([38, 82]);
+  await tab('Playwright').click();
+  await page.getByTitle('Enlarge Playwright preview').click();
+  await expect(cards).toHaveCount(1);
+  await checkLayout(page, 5);
+  await tab('Playwright').press('End');
+  await expect(tab('Depot')).toBeFocused();
+  await checkPointer(page, 'Await depot event');
+  await tab('Depot').press('ArrowLeft');
+  await expect(tab('Routes')).toBeFocused();
+  await checkPointer(page, 'Poll SQL routes');
+  await page.getByRole('button', { name: 'Advance tick' }).click();
+  await expect(page.locator('.graph-canvas__mermaid .node.running')).toHaveCount(4);
+  await expect(tab('Routes')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Trip')).toHaveCount(0);
+  await expect(page.getByRole('table')).toBeVisible();
+  await page.getByRole('button', { name: 'Advance tick' }).click();
+  await expect(cards).toHaveCount(0);
+  expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
+});
+
+test('five checks group on a laptop and fall back to details on a phone', async ({ page }) => {
+  const cards = await openExample(page, 5);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(cards).toHaveCount(1);
+  await checkLayout(page, 5);
+  await page.getByRole('tab', { name: 'Depot' }).click();
+  await checkPointer(page, 'Await depot event');
+  await expect(page.locator('.details h2')).toHaveText('Await depot event');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkLayout(page, 0);
+  await expect(page.locator('.details .activity')).toHaveCount(5);
+  await expect(page.locator('.details table')).toBeAttached();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await checkLayout(page, 5);
+  await expect(page.getByRole('tab', { name: 'Depot' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a copied camera link reopens the five-step sample and its manual view', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/workflows/trip?camera=v1~checks-5~LR~subflows~alternate~normal~10~trip-1-phase-4/trip-1-phase-4-checks~fit');
+  await waitForStableGraph(page);
+  await checkLayout(page, 5);
+  const camera = () => new URL(page.url()).searchParams.get('camera');
+  await expect.poll(camera).toMatch(/checks-5~.*phase-4-checks~[^~]+,/);
+  const initial = camera();
+  await page.getByTitle('Zoom out').click();
+  await expect.poll(camera).not.toBe(initial);
+  const scene = page.locator('.graph-camera__scene');
+  const scale = () => scene.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+  const before = await scale();
+  const url = page.url();
+  await page.goto('about:blank');
+  await page.goto(url);
+  await waitForStableGraph(page);
+  await expect(page.locator('.graph-canvas__mermaid .node.running')).toHaveCount(5);
+  await expect.poll(scale).toBeCloseTo(before, 4);
+  await page.getByRole('region', { name: 'Simulation controls' }).getByRole('button', { name: 'Reset' }).click();
+  await expect.poll(camera).toContain('~trip-1~');
 });
