@@ -9,6 +9,21 @@ const fixture = readFileSync(join(__dirname, 'trip-entry.html'), 'utf8');
 const FRAME_HOLD_MS = 1500;
 /** Limit the lifetime of an abandoned or stalled check. */
 const CHECK_TIMEOUT_MS = 20_000;
+/** Give Chromium a chance to paint a new frame after a transient capture failure. */
+const FRAME_RETRY_MS = 125;
+
+/** Retry only the screenshot, never the preceding action or a cancelled check. */
+async function captureFrame(page, signal) {
+  signal.throwIfAborted();
+  try {
+    return await page.screenshot({ type: 'png' });
+  } catch (error) {
+    if (!error.message?.includes('Protocol error (Page.captureScreenshot): Unable to capture screenshot')) throw error;
+    await delay(FRAME_RETRY_MS, undefined, { signal });
+    signal.throwIfAborted();
+    return page.screenshot({ type: 'png' });
+  }
+}
 
 /** Run a fixed local check. No host URL, browser profile or user input enters the captured page. */
 async function checkTrip(page, send, signal) {
@@ -17,7 +32,8 @@ async function checkTrip(page, send, signal) {
   const submit = page.getByRole('button', { name: 'Check route' });
   let sequence = 0;
   async function capture(action) {
-    const png = await page.screenshot({ type: 'png' });
+    const png = await captureFrame(page, signal);
+    signal.throwIfAborted();
     send('frame', { sequence: ++sequence, action, capturedAt: Date.now(), png: png.toString('base64') });
     await delay(FRAME_HOLD_MS, undefined, { signal });
   }
@@ -93,7 +109,7 @@ async function startTripBrowser(origin) {
   return server;
 }
 
-module.exports = { startTripBrowser };
+module.exports = { captureFrame, startTripBrowser };
 
 if (require.main === module) {
   const origin = process.argv[2] ?? 'http://localhost:4200';

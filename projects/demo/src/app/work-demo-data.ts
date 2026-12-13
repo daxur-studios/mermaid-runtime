@@ -1,4 +1,5 @@
 import { MermaidRuntime } from '@daxur-studios/mermaid-runtime';
+import { DIAGNOSTIC_STEPS, DIAGNOSTICS } from './trip-diagnostics';
 
 export type DemoEnvironment = 'local' | 'dev';
 export type DemoView = 'grouped' | 'flat' | 'subflows';
@@ -64,6 +65,7 @@ export const DEMO_FAIL_TICK = 17;
 /** A synthetic CLI call for a step. Assert steps carry quotes and angle brackets, to check they are escaped. */
 export function buildCommand(step: Pick<StepDefinition, 'title' | 'type'>): string {
   const slug = step.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (step.type === 'shell' && step.title === 'Export receipt') return 'tripcli export {{tripId}}';
   return step.type === 'assert'
     ? `tripcli assert ${slug} --expect "<public_guid>" --depot {{depotId}}`
     : `tripcli ${step.type.toLowerCase()} ${slug} {{tripId}}`;
@@ -126,7 +128,10 @@ export function buildSubflowNode(id: string, title: string, detail: string, chil
 }
 
 /** Pure synthetic fixture; IDs stay stable across ticks, views, and environments. */
-export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick: number, view: DemoView, fail: boolean, longLabels = false, commands = false, parallelSample = 0): MermaidRuntime.Graph {
+export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick: number, view: DemoView, fail: boolean, longLabels = false, commands = false, parallelSample: number | typeof DIAGNOSTICS[number] = 0): MermaidRuntime.Graph {
+  const diagnostics = typeof parallelSample === 'number' ? null : parallelSample;
+  const count = typeof parallelSample === 'number' ? parallelSample : DIAGNOSTIC_STEPS.length;
+  const stopOnFailure = diagnostics ? !!diagnostics.failedType : fail;
   const nodes: MermaidRuntime.Node[] = [];
   const transitions: MermaidRuntime.Transition[] = [];
   const groups: MermaidRuntime.NodeGroup[] = [];
@@ -136,22 +141,27 @@ export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick:
     for (let phase = 0; phase < phases.length; phase++) {
       const definition = phases[phase];
       const phaseId = `trip-${trip + 1}-phase-${phase}`;
-      const sample = phase === 4 && parallelSample >= 2;
-      const steps = sample ? [
+      const sample = phase === 4 && count >= 2;
+      const steps = sample && diagnostics ? [...DIAGNOSTIC_STEPS, ...definition.steps.slice(2)] : sample ? [
         { title: 'Verify trip in UI', type: 'Playwright', detail: 'Check the trip entry while polling the cache. Both checks are simulated.' },
-        definition.steps[1], ...EXTRA_CHECKS.slice(0, parallelSample - 2), ...definition.steps.slice(2),
+        definition.steps[1], ...EXTRA_CHECKS.slice(0, count - 2), ...definition.steps.slice(2),
       ] : definition.steps;
       const branches = phase === 4 ? steps.length - 2 : 1;
-      const childNodes = steps.map((step, index): MermaidRuntime.Node => {
+      const childNodes = steps.map((action, index): MermaidRuntime.Node => {
+        const step = diagnostics && action === phases[5].steps[2]
+          ? { title: 'Assert diagnostic results', type: 'assert', detail: 'Confirm the export, saved event and depot check all passed.' }
+          : action;
         const start = phase * 4 + Math.max(0, index - branches + 1);
         // Finish the message wait early to exercise a shrinking tab group.
-        const duration = sample && index === 2 && branches > 2 ? 0.75 : 1;
+        const diagnostic = diagnostics && phase === 4 && index < branches;
+        const duration = sample && !diagnostic && index === 2 && branches > 2 ? 0.75 : 1;
         const skipped = environment === 'dev' && phase === 1;
-        const failed = fail && phase === 4 && index === 1 && tick >= DEMO_FAIL_TICK;
-        const blocked = fail && tick >= DEMO_FAIL_TICK && (phase > 4 || (phase === 4 && index >= branches));
+        const failed = stopOnFailure && phase === 4 && tick >= DEMO_FAIL_TICK &&
+          (diagnostics ? step.type === diagnostics.failedType : index === 1);
+        const blocked = stopOnFailure && tick >= DEMO_FAIL_TICK && (phase > 4 || (phase === 4 && index >= branches));
         const status = skipped ? 'skipped' : failed ? 'failed' : blocked ? 'undone' : tick >= start + duration ? 'complete' : tick > start ? 'running' : 'undone';
         const startedMs = anchorMs + start * SIM_MS_PER_TICK;
-        const stepMs = failed ? TIMEOUT_STEP_MS : syntheticStepMs(phase, index);
+        const stepMs = diagnostic ? SIM_MS_PER_TICK : failed ? TIMEOUT_STEP_MS : syntheticStepMs(phase, index);
         const finished = status === 'complete' || status === 'failed';
         const timing = status === 'running' || finished
           ? { startedAt: new Date(startedMs).toISOString(), ...(finished ? { endedAt: new Date(startedMs + stepMs).toISOString(), durationMs: stepMs } : {}) }
@@ -159,8 +169,8 @@ export function buildWorkDemo(trips: number, environment: DemoEnvironment, tick:
         return {
           ...timing,
           id: `${phaseId}-step-${index}`, title: longLabels ? buildLongTitle(step) : step.title, subtitle: commands ? buildCommand(step) : null, type: step.type, status,
-          detail: skipped ? 'Skipped: local-only preparation is ineligible in shared dev.' : blocked ? 'Blocked: the SQL cache wait failed. This synthetic scenario stops at the failure.' : step.detail,
-          error: failed ? 'Synthetic timeout: no matching cache row after 30 seconds.' : null,
+          detail: skipped ? 'Skipped: local-only preparation is ineligible in shared dev.' : blocked && diagnostics ? 'Blocked by a failed diagnostic check.' : blocked ? 'Blocked: the SQL cache wait failed. This synthetic scenario stops at the failure.' : step.detail,
+          error: failed ? diagnostics?.error ?? 'Synthetic timeout: no matching cache row after 30 seconds.' : null,
           progressPercent: status === 'running' ? Math.round((tick - start) / duration * 100) : status === 'complete' ? 100 : null,
         };
       });

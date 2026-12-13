@@ -59,6 +59,71 @@ test('enlarge, switch and restore preserve the graph and each scrolling preview'
   expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
 });
 
+test('moving one tab to details keeps both steps running and restores the active tab', async ({ page }) => {
+  const cards = await openExample(page);
+  const svg = await page.locator('.graph-canvas__mermaid > svg').elementHandle();
+  const camera = () => page.locator('.graph-camera__scene').evaluate(el => el.style.transform);
+  const before = await camera();
+  await page.getByTitle('Enlarge Playwright preview').click();
+  const sql = page.getByRole('tab', { name: 'SQL' });
+  await sql.click();
+  const move = page.getByRole('button', { name: 'Move SQL preview to sidebar' });
+  await move.press('Enter');
+  const panel = page.getByRole('region', { name: 'SQL activity' });
+  await expect(panel.locator('[data-preview-id]')).toBeFocused();
+  await expect(panel).toContainText('No match');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('North depot');
+  await expect(page.locator('.rows')).toHaveCount(1);
+  await expect(page.locator('.graph-canvas__mermaid .node.running')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Advance tick' }).click();
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Allow SQL preview near step' }).press('Enter');
+  await expect(sql).toHaveAttribute('aria-selected', 'true');
+  await expect(sql).toBeFocused();
+  await checkPointer(page, 'Poll SQL cache');
+  await expect(panel).toHaveCount(0);
+  expect(await camera()).toBe(before);
+  expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
+  await move.click();
+  await page.getByRole('button', { name: 'Advance tick' }).click();
+  await expect(page.locator('[data-preview-id]')).toHaveCount(0);
+});
+
+test('a dismissed attempt survives changes of level, sidebar and zoom but expires on reset', async ({ page }) => {
+  const cards = await openExample(page);
+  const options = page.getByRole('button', { name: 'Options', exact: true });
+  await options.click();
+  await page.getByRole('checkbox', { name: 'Step details' }).uncheck();
+  await options.click();
+  const move = page.getByRole('button', { name: 'Move Playwright preview to sidebar' });
+  await move.press('Enter');
+  const show = page.getByRole('button', { name: 'Show step details (2)' });
+  await expect(show).toBeFocused();
+  await show.click();
+  const restore = page.getByRole('button', { name: 'Allow Playwright preview near step' });
+  await expect(restore).toBeVisible();
+  await page.getByTitle('Zoom out').click();
+  await page.getByTitle('Zoom in').click();
+  await page.getByRole('button', { name: 'Back to overview' }).click();
+  await page.getByRole('button', { name: /Open Parallel synchronization/ }).click();
+  await waitForStableGraph(page);
+  await expect(restore).toBeVisible();
+  await options.click();
+  await page.getByLabel('Previews near steps').uncheck();
+  await expect(restore).toHaveCount(0);
+  await page.getByLabel('Previews near steps').check();
+  await options.click();
+  await expect(restore).toBeVisible();
+  await expect(move).toHaveCount(0);
+  await page.getByRole('region', { name: 'Simulation controls' }).getByRole('button', { name: 'Reset' }).click();
+  await waitForStableGraph(page);
+  await page.getByRole('button', { name: 'Preview parallel steps' }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(move).toBeVisible();
+  await expect(restore).toHaveCount(0);
+});
+
 test('zoom merges and separates cards, panning off screen falls back to details', async ({ page }) => {
   const cards = await openExample(page);
   await page.getByTitle('Zoom out').click();

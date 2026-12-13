@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. [Random graph](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) now exercises placement across seeds and layouts. Trip uses the [public activity previews component](../engineering-records/019_runner-review.md#2026-12-13--reusable-activity-previews) for [up to five concurrent previews](../engineering-records/019_runner-review.md#2026-12-13--five-parallel-checks) and a separate [local Playwright check](../engineering-records/019_runner-review.md#2026-12-12--local-browser-check). The runner fixes, per-path view memory, title wrapping, stack and progress changes, [camera links and parallel follow](../engineering-records/019_runner-review.md#2026-12-12--camera-links-and-parallel-follow) and narrated walkthroughs passed local checks. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
+Status: In progress. Trip and Random graph support [moving individual previews to Step details](../engineering-records/019_runner-review.md#2026-12-13--moving-a-preview-to-step-details). [Trip diagnostics](../engineering-records/019_runner-review.md#2026-12-13--trip-diagnostics) covers command output, log matching and verification. [Random graph](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) exercises placement across seeds and layouts. Trip uses the [public activity previews component](../engineering-records/019_runner-review.md#2026-12-13--reusable-activity-previews) for [up to five concurrent previews](../engineering-records/019_runner-review.md#2026-12-13--five-parallel-checks) and a separate [local Playwright check](../engineering-records/019_runner-review.md#2026-12-12--local-browser-check). The runner fixes, per-path view memory, title wrapping, stack and progress changes, [camera links and parallel follow](../engineering-records/019_runner-review.md#2026-12-12--camera-links-and-parallel-follow) and narrated walkthroughs passed local checks. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -76,6 +76,7 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 | Log check | Match count and window | Last matching line with context and source time |
 | Assertion | Pass or fail and short reason | Expected versus actual values and the producing step |
 
+- [x] Show synthetic CLI output, log matches and expected versus actual values in parallel. Keep final evidence in Step details after the previews close.
 - [x] Start with a fixed preview slot in the existing details area and synthetic frames. Show both waits when SQL and Kafka run together.
 - [ ] Compare [live card placement](#live-card-placement) with inline content using [plan 04](04_rich-node-content-options.md). Avoid reserving room on every node. Keep headed mode and capture availability independent.
 - [x] Prove real screenshots in the existing details slot with a bounded, offline Playwright check. Keep simulated frames separate from headed mode. Exercise cancellation and out-of-order responses.
@@ -126,7 +127,9 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 
 **Implemented.** [Generated activity previews](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) jump to a reproducible busy point. The overlay checks rendered edge bounds and the breadcrumb. The demo reserves the projected actions menu.
 
-**Next.** Evaluate per-attempt dismissal and whether to float a subset when more than five anchors are visible. Check whether long curved paths reserve too much space.
+**Implemented.** [Per-attempt dismissal](../engineering-records/019_runner-review.md#2026-12-13--moving-a-preview-to-step-details) keeps the chosen tab live in Step details. The viewer can allow it to float again. Apps opt in by sharing the dismissed attempt ids.
+
+**Next.** Evaluate whether to float a subset when more than five anchors are visible. Check whether long curved paths reserve too much space.
 
 ## 4. Keep agent guidance accurate
 

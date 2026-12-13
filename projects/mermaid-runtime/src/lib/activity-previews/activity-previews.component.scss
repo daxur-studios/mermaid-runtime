@@ -48,7 +48,11 @@ dialog::backdrop { background: #070917b3; }
 header, strong, button, [role=tablist] { display: flex; align-items: center; gap: 5px; }
 header { flex: none; min-height: 40px; max-height: 50%; overflow: auto; }
 [role=tablist] { min-width: 0; flex-wrap: wrap; gap: 2px; padding: 4px 0; }
-[role=tablist]:has(:nth-child(4)) [role=tab] { padding: 5px; font-size: 12px; }
+[role=tablist]:has(:nth-child(4)) [role=tab],
+header:has(.activity-previews__move) [role=tablist]:has(:nth-child(3)) [role=tab] {
+  padding: 5px;
+  font-size: 12px;
+}
 [role=tab] { max-width: 100%; overflow-wrap: anywhere; }
 strong { min-width: 0; overflow-wrap: anywhere; padding-left: 5px; font-weight: 550; }
 button {
@@ -63,6 +67,8 @@ button {
   &[aria-selected=true] { background: color-mix(in srgb, var(--mr-activity-accent) 32%, transparent); }
 }
 .activity-previews__expand { flex: none; margin-left: auto; }
+.activity-previews__move { flex: none; padding-inline: 4px; }
+.activity-previews__expand:has(+ .activity-previews__move) { padding-inline: 4px; }
 svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .activity-previews__body {
   position: relative;

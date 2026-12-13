@@ -139,16 +139,22 @@ For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list'
 ```html
 <ng-template #evidence let-data>{{ data.message }}</ng-template>
 <mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
-  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence" />
+  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence"
+    [(dismissedIds)]="dismissed" />
   <aside detail>
-    <mr-activity-previews [items]="live.unplaced()" [content]="evidence" />
+    <mr-activity-previews [items]="live.unplaced()" [content]="evidence" [(dismissedIds)]="dismissed" />
   </aside>
 </mr-graph-canvas>
 ```
 
 `overlay` projects into the viewport. `[canvas]` enables floating cards. Omit both and pass
 all items for a sidebar alone. Missing, offscreen and crowded anchors go to `unplaced()`.
-More than five fully visible attempts sends the whole set there. The inline list has no cap.
+More than five fully visible eligible attempts send the whole set there. The inline list has no cap.
+Share `readonly dismissed = signal<readonly string[]>([])` across both instances, or omit
+both `[(dismissedIds)]` bindings to hide the controls. Moving a card or selected tab to
+the sidebar keeps it live in `unplaced()` until explicitly restored or finished. Restore
+allows it to float when space permits. The host prunes finished ids and uses fresh ids on retry.
+
 Give each attempt a unique stable id. `nodeId` defaults to that id. Size options are
 `image`, `list`, `table` and `compact` (default). The template receives `data` implicitly
 and exposes `let-item="item"` and `let-inline="inline"`. The host owns the subscription,

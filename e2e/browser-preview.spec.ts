@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { startTripBrowser } from '../scripts/trip-browser.cjs';
+import { captureFrame, startTripBrowser } from '../scripts/trip-browser.cjs';
 import { waitForStableGraph } from './fixtures/layout-probe';
 
 /** Each test gets its own loopback server, independent of any manual demo. */
@@ -108,6 +108,10 @@ test('switching live preview surfaces keeps one check and one image', async ({ p
     await page.getByRole('button', { name: 'Run live check' }).click();
     await page.getByRole('button', { name: /Open Feature readiness/ }).click();
     await expect(page.locator('section.activity-previews__bubble img')).toBeVisible({ timeout: 12_000 });
+    await page.getByRole('button', { name: 'Move Playwright preview to sidebar' }).click();
+    await expect(page.locator('.details img')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Allow Playwright preview near step' }).click();
+    await expect(page.locator('section.activity-previews__bubble img')).toHaveCount(1);
     await page.getByRole('button', { name: 'Options', exact: true }).click();
     await page.getByLabel('Previews near steps').uncheck();
     await expect(page.locator('.details img')).toHaveCount(1);
@@ -121,4 +125,33 @@ test('switching live preview surfaces keeps one check and one image', async ({ p
   } finally {
     server.close();
   }
+});
+
+test('only a transient screenshot failure retries once, without replaying the action', async () => {
+  const transient = new Error('page.screenshot: Protocol error (Page.captureScreenshot): Unable to capture screenshot');
+  const controller = new AbortController();
+  let attempts = 0;
+  const image = Buffer.from('one frame');
+  const page = { screenshot: async () => {
+    if (++attempts === 1) throw transient;
+    return image;
+  } };
+  expect(await captureFrame(page, controller.signal)).toBe(image);
+  expect(attempts).toBe(2);
+
+  attempts = 0;
+  const failing = { screenshot: async () => { attempts++; throw transient; } };
+  await expect(captureFrame(failing, controller.signal)).rejects.toBe(transient);
+  expect(attempts).toBe(2);
+
+  attempts = 0;
+  const closed = { screenshot: async () => { attempts++; throw new Error('Page closed'); } };
+  await expect(captureFrame(closed, controller.signal)).rejects.toThrow('Page closed');
+  expect(attempts).toBe(1);
+
+  attempts = 0;
+  const capture = captureFrame(failing, controller.signal);
+  controller.abort();
+  await expect(capture).rejects.toThrow(/aborted/i);
+  expect(attempts).toBe(1);
 });

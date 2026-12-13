@@ -24,6 +24,12 @@
         @for (choice of failureChoices(); track choice.type) {
           <option [value]="choice.type">{{ choice.reason }}</option>
         }
+      } @else if (!stress) {
+        <optgroup label="Trip diagnostics">
+          @for (option of diagnosticOptions; track option.id) {
+            <option [value]="option.id">Diagnostics · {{ option.label }}</option>
+          }
+        </optgroup>
       }
     </select>
   </label>
@@ -66,7 +72,7 @@
   <label class="check"><input type="checkbox" [formControl]="controls.follow"> Follow execution</label>
   <button (click)="canvas.goToDepth(0)" [disabled]="path().length === 0">Back to overview</button>
   @if (!settings().inspector && activities().length) {
-    <button (click)="controls.inspector.setValue(true)">Show step details ({{ activities().length }})</button>
+    <button #showDetails (click)="controls.inspector.setValue(true)">Show step details ({{ activities().length }})</button>
     @if (browser.running()) { <button (click)="cancelBrowser()">Cancel check</button> }
   }
   <span class="outcome" role="status">{{ outcome() }}</span>
@@ -82,6 +88,7 @@
     [followExecution]="settings().follow" [followParallel]="true" [activityPulses]="settings().motion" [showSubgraphPreview]="false"
     [rootLabel]="source() === 'random' ? 'Random graph' : 'Trip creation'" (keydown.escape)="canvas.closeContextMenu()">
     <mr-activity-previews #layer overlay [reserved]="reserved()" [canvas]="canvas" [items]="floating() ? previews() : []"
+      [dismissedIds]="dismissed()" (dismissedIdsChange)="movePreview($event, layer)"
       [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.id)" />
     @if (canvas.contextMenuTarget(); as target) {
       <div #actions overlay class="context-actions" aria-label="Step actions" [style.--menu-x]="menu().x + 'px'" [style.--menu-y]="menu().y + 'px'">
@@ -97,6 +104,7 @@
           <button class="open-active" (click)="canvas.enterSubgraph(entry.group)">Open {{ entry.group.title }} · {{ entry.count }} active</button>
         }
         <mr-activity-previews [items]="floating() ? layer.unplaced() : previews()"
+          [dismissedIds]="floating() ? dismissed() : null" (dismissedIdsChange)="movePreview($event, layer)"
           [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.id)" />
         @if (browser.running()) {
           <button (click)="cancelBrowser()">Cancel check</button>
@@ -117,6 +125,9 @@
           <span class="eyebrow">{{ node.type }} · {{ node.status }}</span>
           <h2>{{ node.title }}</h2><p>{{ node.detail }}</p>
           @if (node.error) { <p class="error">{{ node.error }}</p> }
+          @if (diagnostics() && (node.status === 'complete' || node.status === 'failed')) {
+            <ng-container [ngTemplateOutlet]="diagnostic" [ngTemplateOutletContext]="{ $implicit: node }" />
+          }
           @if (node.subgraph) { <button (click)="canvas.enterSelectedSubgraph()">Open subflow</button> }
           @if (node.progressPercent != null) { <label class="progress-label">Simulated progress {{ node.progressPercent }}%<progress max="100" [value]="node.progressPercent"></progress></label> }
           <small class="node-id">{{ node.id }}</small>
@@ -129,12 +140,15 @@
             <div class="examples">
               <button (click)="previewBrowser(); details.scrollTop = 0">Preview browser step</button>
               @if (!stress) {
-                <div class="parallel">
-                  <button (click)="previewParallel(); details.scrollTop = 0">Preview parallel steps</button>
-                  <select aria-label="Parallel steps" [formControl]="controls.parallelCount">
-                    @for (count of counts; track count) { <option [ngValue]="count">{{ count }} steps</option> }
-                  </select>
-                </div>
+                <button (click)="previewDiagnostics(); details.scrollTop = 0">Preview diagnostics</button>
+                @if (!diagnostics()) {
+                  <div class="parallel">
+                    <button (click)="previewParallel(); details.scrollTop = 0">Preview parallel steps</button>
+                    <select aria-label="Parallel steps" [formControl]="controls.parallelCount">
+                      @for (count of counts; track count) { <option [ngValue]="count">{{ count }} steps</option> }
+                    </select>
+                  </div>
+                }
               }
             </div>
           }
@@ -153,14 +167,17 @@
 <footer>Pulses represent simulated step changes. The optional browser check runs on a local sample form.</footer>
 
 <ng-template #previewHeading let-item>
-  <svg class="preview-icon" [attr.data-preview-id]="item.id" viewBox="0 0 24 24" aria-hidden="true">
+  <svg class="preview-icon" viewBox="0 0 24 24" aria-hidden="true">
     @switch (item.data.type) {
+      @case ('shell') { <path d="m4 6 6 6-6 6m9 0h7"/> }
+      @case ('log') { <path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/> }
+      @case ('verify') { <path d="M5 12l5 5L20 7"/> }
       @case ('Playwright') { <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.1m3 0h.1"/> }
       @case ('SQL') { <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/> }
       @default { <path d="M10 14L21 3M21 3l-6.5 18-4-8-8-4z"/> }
     }
   </svg>
-  {{ item.label }}
+  <span tabindex="-1" [attr.data-preview-id]="item.id">{{ item.label }}</span>
 </ng-template>
 
 <ng-template #evidence let-step let-inline="inline">
@@ -218,6 +235,36 @@
           </div>
         }
       }
+      @default { <ng-container [ngTemplateOutlet]="diagnostic" [ngTemplateOutletContext]="{ $implicit: step }" /> }
     }
+  }
+</ng-template>
+
+<ng-template #diagnostic let-step>
+  @if (evidenceFor(step, settings().depot, settings().scenario); as evidence) {
+    <div class="diagnostic" [class.problem]="step.status === 'failed'" [class.passed]="step.status === 'complete'">
+      @switch (evidence.kind) {
+        @case ('shell') {
+          <code>$ tripcli export DEMO-1042</code>
+          @for (line of evidence.lines; track line) { <code>{{ line }}</code> }
+          <footer>{{ evidence.elapsed }} s · {{ evidence.exit === null ? 'Running' : 'Exit code ' + evidence.exit }}</footer>
+        }
+        @case ('log') {
+          <strong>trip-service · last 1 s</strong>
+          @for (line of evidence.lines; track line.time) {
+            <code [class.match]="line.matched"><time>+{{ line.time }}s</time> {{ line.text }}</code>
+          }
+          <footer>{{ evidence.matches }} {{ evidence.matches === 1 ? 'match' : 'matches' }} · DEMO-1042 saved</footer>
+        }
+        @case ('verify') {
+          <strong>Submit trip leg · receipt</strong>
+          <dl>
+            <dt>Expected</dt><dd>{{ evidence.expected }}</dd>
+            <dt>Actual</dt><dd>{{ evidence.actual ?? 'Waiting…' }}</dd>
+          </dl>
+          @if (step.status !== 'running') { <footer>{{ evidence.result }}</footer> }
+        }
+      }
+    </div>
   }
 </ng-template>

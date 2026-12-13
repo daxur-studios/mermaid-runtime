@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -7,6 +8,7 @@ import { ActivityPreviewsComponent, GraphRect, DEFAULT_FAR_ZOOM_SCALE, buildMerm
 import { decodeBookmark, DemoBookmark, encodeBookmark, hasBookmarkPath } from '../demo-bookmark';
 import { DEMO_NODE_KINDS, REFRESH_ICON } from '../demo-node-kinds';
 import { buildRandomDemo, createRandomSeed, DEFAULT_RANDOM_SIZE, FAILURE_REASONS, withFailureTarget, generateRandomFlow, hasActivity, normaliseSeed, previewMoment, RandomSize, readRandomLimit } from '../random-demo-data';
+import { diagnosticEvidence, DIAGNOSTICS, DIAGNOSTIC_STEPS } from '../trip-diagnostics';
 import { previewPort, TripBrowserPreview } from '../trip-browser-preview';
 import { buildWorkDemo, CHECKS_GROUP, DEMO_END, DEMO_FAIL_TICK, DemoEnvironment, DemoView, PARALLEL_COUNTS } from '../work-demo-data';
 
@@ -40,6 +42,8 @@ const READINESS_GROUP = 'trip-1-phase-0';
 /** Open the two active branches halfway through the simulated synchronization wait. */
 const SYNC_GROUP = 'trip-1-phase-4';
 const PARALLEL_TICK = DEMO_FAIL_TICK - 0.5;
+/** Start diagnostics on the first observation so three more ticks show the full result. */
+const DIAGNOSTIC_TICK = DEMO_FAIL_TICK - 0.75;
 /** A bounded sample of nonmatching cache rows to exercise scrolling. */
 const CACHE_ROWS = Array.from({ length: 12 }, (_, i) => 'DEMO-' + (1041 - i));
 
@@ -55,7 +59,7 @@ const wideConfig = { ...darkConfig, flowchart: { ...darkConfig.flowchart, wrappi
 type TitleMode = 'wrap' | 'wide' | 'short';
 
 @Component({
-  imports: [ReactiveFormsModule, GraphCanvasComponent, ActivityPreviewsComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, GraphCanvasComponent, ActivityPreviewsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './work-e2e.page.html',
   styleUrl: './work-e2e.page.scss',
@@ -65,7 +69,11 @@ export class WorkE2ePage {
   private readonly router = inject(Router);
   private readonly canvas = viewChild(GraphCanvasComponent);
   private readonly layer = viewChild.required('layer', { read: ElementRef<HTMLElement> });
+  private readonly showDetails = viewChild<ElementRef<HTMLButtonElement>>('showDetails');
+  private readonly previewFocus = signal<string | null>(null);
   private exampleView: { bounds: GraphRect; x: number; y: number } | null = null;
+  protected readonly diagnosticOptions = DIAGNOSTICS;
+  protected readonly evidenceFor = diagnosticEvidence;
   protected readonly counts = PARALLEL_COUNTS;
   private readonly parallelSample = signal(0);
   private frameSample: string | null = null;
@@ -104,13 +112,15 @@ export class WorkE2ePage {
   private readonly run = signal(0);
   protected readonly viewKey = computed(() => {
     const { view, direction, trips, groupFlow, longLabels, commands, shapes, titleMode } = this.settings();
-    return JSON.stringify([this.run(), this.source(), this.seed(), this.size(), trips, view, direction, groupFlow, longLabels, commands, shapes, titleMode]);
+    return JSON.stringify([this.run(), this.source(), this.diagnostics()?.id, this.seed(), this.size(), trips, view, direction, groupFlow, longLabels, commands, shapes, titleMode]);
   });
   protected readonly browser = new TripBrowserPreview();
   protected readonly port = this.stress ? null : previewPort(location.hostname, this.route.snapshot.queryParamMap.get('previewPort'));
   protected readonly tick = signal(0);
   protected readonly playing = signal(false);
-  protected readonly fail = computed(() => this.settings().scenario !== 'success');
+  protected readonly diagnostics = computed(() => this.source() === 'trip' && !this.stress
+    ? DIAGNOSTICS.find(option => option.id === this.settings().scenario) : undefined);
+  protected readonly fail = computed(() => this.diagnostics() ? !!this.diagnostics()?.failedType : this.settings().scenario !== 'success');
   protected readonly optionsOpen = signal(this.stress);
   protected readonly path = signal<string[]>([]);
   protected readonly selected = signal<string | null>(null);
@@ -135,10 +145,10 @@ export class WorkE2ePage {
   protected readonly limit = computed(() => this.source() === 'random' ? readRandomLimit(this.flow(), this.fail()) : this.fail() ? DEMO_FAIL_TICK : DEMO_END);
   protected readonly moment = computed(() => previewMoment(this.flow(), this.settings().view, this.fail()));
   protected readonly totalSteps = computed(() => this.source() === 'random' ? this.flow().steps.length
-    : this.settings().trips * DEMO_END + Math.max(0, this.parallelSample() - 2));
+    : this.settings().trips * DEMO_END + Math.max(0, (this.diagnostics() ? DIAGNOSTIC_STEPS.length : this.parallelSample()) - 2));
   protected readonly graph = computed(() => this.source() === 'random'
     ? buildRandomDemo(this.flow(), this.tick(), this.settings().view, this.fail(), this.settings().longLabels, this.settings().commands)
-    : buildWorkDemo(this.settings().trips, this.settings().environment, this.tick(), this.settings().view, this.fail(), this.settings().longLabels, this.settings().commands, this.parallelSample()));
+    : buildWorkDemo(this.settings().trips, this.settings().environment, this.tick(), this.settings().view, this.fail(), this.settings().longLabels, this.settings().commands, this.diagnostics() ?? this.parallelSample()));
   protected readonly farZoom = computed(() => this.settings().longLabels ? null : DEFAULT_FAR_ZOOM_SCALE);
   protected readonly titleMode = computed(() => this.settings().longLabels ? this.settings().titleMode : 'wrap');
   protected readonly labelConfig = computed(() => this.titleMode() === 'wide' ? wideConfig : null);
@@ -168,12 +178,26 @@ export class WorkE2ePage {
   protected readonly activities = computed(() => {
     if (this.tick() >= this.limit()) return [];
     const frames = this.browser.running() || this.settings().simulatedFrames;
-    return leaves(this.level()).filter(step => step.status === 'running' && hasActivity(step, frames));
+    return leaves(this.level()).filter(step => step.status === 'running' &&
+      (hasActivity(step, frames) || (this.diagnostics() && DIAGNOSTIC_STEPS.some(check => check.type === step.type))));
   });
   protected readonly floating = computed(() => !this.stress && this.settings().bubbles);
+  // Follow the run, even when a different level or a hidden panel omits the preview.
+  protected readonly dismissed = linkedSignal<MermaidRuntime.Node[], readonly string[]>({
+    source: () => this.tick() >= this.limit() ? [] : this.graph().nodes,
+    computation: (nodes, previous) => {
+      const ids = previous?.value ?? [];
+      if (!ids.length) return ids;
+      const active = leaves(nodes).filter(step => step.status === 'running');
+      const remaining = ids.filter(id => active.some(step => step.id === id));
+      return remaining.length === ids.length ? ids : remaining;
+    },
+  });
   protected readonly previews = computed<MermaidRuntime.ActivityPreview<MermaidRuntime.Node>[]>(() => {
     const steps = this.activities();
     return steps.map(step => {
+      const check = DIAGNOSTIC_STEPS.find(item => item.type === step.type);
+      if (check) return { id: step.id, label: check.label, title: step.title, data: step, size: 'list' };
       const routes = step.title.startsWith('Poll SQL routes');
       const duplicate = steps.some(other => other.id !== step.id && other.type === step.type);
       const label = !duplicate ? step.type ?? step.title
@@ -209,6 +233,16 @@ export class WorkE2ePage {
   private timer: ReturnType<typeof setInterval> | null = null;
   constructor() {
     const destroy = inject(DestroyRef);
+    // The old control disappears. Put keyboard focus on the same attempt at its destination.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterRenderEffect(() => {
+      const id = this.previewFocus();
+      if (id === null) return;
+      const label = host.nativeElement.querySelector<HTMLElement>(`[data-preview-id="${CSS.escape(id)}"]`);
+      const target = label?.closest<HTMLElement>('[role=tab]') ?? label ?? this.showDetails()?.nativeElement;
+      target?.focus();
+      this.previewFocus.set(null);
+    });
     // The projected menu can move even when it keeps the same size.
     afterRenderEffect(cleanup => {
       const actions = this.actions()?.nativeElement;
@@ -311,6 +345,8 @@ export class WorkE2ePage {
   }
 
   private graphKey(): string {
+    const diagnostics = this.diagnostics();
+    if (diagnostics) return diagnostics.id;
     if (this.parallelSample()) return 'checks-' + this.parallelSample();
     return this.source() === 'random' ? 'rnd-' + this.seed() + '-' + this.size() : 'trip-' + this.settings().trips;
   }
@@ -409,12 +445,17 @@ export class WorkE2ePage {
     const camera = query.get('camera');
     const tripCount = this.stress && !random ? camera?.match(/^v1~trip-(1|5|10)~/)?.[1] : null;
     const sample = !this.stress && !random ? PARALLEL_COUNTS.find(n => camera?.startsWith('v1~checks-' + n + '~')) : undefined;
-    const key = random ? this.graphKey() : sample ? 'checks-' + sample : 'trip-' + (tripCount ?? this.settings().trips);
+    const diagnostics = !this.stress && !random ? DIAGNOSTICS.find(option => camera?.startsWith('v1~' + option.id + '~')) : undefined;
+    const key = random ? this.graphKey() : diagnostics?.id ?? (sample ? 'checks-' + sample : 'trip-' + (tripCount ?? this.settings().trips));
     const bookmark = decodeBookmark(camera, key);
     // The key identifies a synthetic fixture, never a live session or its evidence.
-    if (bookmark && (sample ?? 0) !== this.parallelSample()) {
+    if (bookmark && ((sample ?? 0) !== this.parallelSample() || diagnostics !== this.diagnostics())) {
       this.startOver();
-      if (sample) {
+      if (diagnostics) {
+        this.controls.scenario.setValue(diagnostics.id);
+        this.tick.set(DIAGNOSTIC_TICK);
+        this.frameSample = !bookmark.camera && bookmark.path.at(-1) === CHECKS_GROUP ? SYNC_GROUP : null;
+      } else if (sample) {
         this.parallelSample.set(sample);
         this.form.patchValue({ parallelCount: sample, simulatedFrames: true, bubbles: true });
         this.tick.set(PARALLEL_TICK);
@@ -442,6 +483,14 @@ export class WorkE2ePage {
     }
   }
 
+  protected movePreview(ids: readonly string[], layer: ActivityPreviewsComponent<MermaidRuntime.Node>): void {
+    const previous = this.dismissed();
+    const restored = previous.find(id => !ids.includes(id));
+    this.dismissed.set(ids);
+    if (restored) layer.select(restored);
+    this.previewFocus.set(restored ?? ids.find(id => !previous.includes(id)) ?? null);
+  }
+
   protected toggleRun(): void {
     if (this.browser.running()) return;
     this.browser.clear();
@@ -456,7 +505,12 @@ export class WorkE2ePage {
     if (this.browser.message()) this.browser.clear();
     const limit = this.limit();
     this.tick.update(tick => Math.min(limit, tick + 0.25));
-    if (this.tick() >= limit) this.pause();
+    if (this.tick() >= limit) {
+      this.pause();
+      if (this.diagnostics()?.failedType && !this.selected()) {
+        this.selected.set(this.level().find(node => node.status === 'failed')?.id ?? null);
+      }
+    }
   }
 
   protected pause(): void {
@@ -475,12 +529,21 @@ export class WorkE2ePage {
     this.tick.set(0);
     this.navigate([]);
     this.run.update(value => value + 1);
+    this.dismissed.set([]);
   }
 
   /** Pause on the first synthetic browser check for a close look at the preview. */
   protected previewBrowser(): void {
     this.controls.simulatedFrames.setValue(true);
     this.tick.set(FIRST_BROWSER_TICK);
+  }
+
+  /** Inspect a single synthetic CLI, log and verification run before any of them finish. */
+  protected previewDiagnostics(): void {
+    this.form.patchValue({ scenario: this.diagnostics()?.id ?? DIAGNOSTICS[0].id, view: 'subflows', direction: 'LR' });
+    this.frameSample = this.floating() && !this.settings().follow ? SYNC_GROUP : null;
+    this.tick.set(DIAGNOSTIC_TICK);
+    this.onPathChange([SYNC_GROUP, CHECKS_GROUP]);
   }
 
   /** Load a paused example. Normal Trip runs still wait for Kafka and SQL. */
@@ -509,6 +572,7 @@ export class WorkE2ePage {
   protected checkBrowser(): void {
     if (!this.port || !this.canCheckBrowser() || this.browser.running()) return;
     const showChild = this.path().length || this.settings().view !== 'subflows';
+    this.dismissed.set([]);
     this.selected.set(showChild ? READINESS_GROUP + '-step-3' : READINESS_GROUP);
     this.tick.set(FIRST_BROWSER_TICK);
     this.browser.start(this.port, this.settings().headed, sequence => {

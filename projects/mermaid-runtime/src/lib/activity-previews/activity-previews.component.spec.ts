@@ -27,9 +27,9 @@ const second: Item = { id: 'run/b 1', nodeId: 'b', label: 'Beta', data: 'row one
   template: `
     <div style="position: relative; width: 1014px; height: 549px">
       <mr-activity-previews #layer [canvas]="canvas" [items]="items()" [content]="content"
-        [reserved]="reserved()" (itemSelected)="selection = $event.id" />
+        [reserved]="reserved()" [(dismissedIds)]="dismissed" (itemSelected)="selection = $event.id" />
     </div>
-    <aside><mr-activity-previews [items]="layer.unplaced()" [content]="content" /></aside>
+    <aside><mr-activity-previews [items]="layer.unplaced()" [content]="content" [(dismissedIds)]="dismissed" /></aside>
     <ng-template #content let-value let-preview="item" let-inline="inline">
       <span [attr.data-id]="preview.id">{{ inline ? 'aside' : 'floating' }} {{ value }}</span>
     </ng-template>`,
@@ -38,6 +38,7 @@ class Host {
   readonly canvas = canvas;
   readonly items = signal<Item[]>([first, second]);
   readonly reserved = signal<GraphRect[]>([]);
+  readonly dismissed = signal<readonly string[] | null>(null);
   readonly layer = viewChild.required<ActivityPreviewsComponent<string>>('layer');
   selection = '';
 }
@@ -68,6 +69,39 @@ describe('ActivityPreviewsComponent in a zoneless host', () => {
     host.reserved.set([]);
     await fixture.whenStable();
     expect(root.querySelectorAll('aside [data-id]').length).toBe(1);
+  });
+
+  it('moves only the chosen attempt, even as frames, obstacles and retries change', async () => {
+    const { host, root, fixture } = await setup();
+    expect(root.querySelector('.activity-previews__move')).toBeNull();
+    host.dismissed.set([]);
+    await fixture.whenStable();
+    const move = (action: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${action}"]`)!.click();
+    move('Move Alpha preview to sidebar');
+    await fixture.whenStable();
+    expect(host.dismissed()).toEqual([first.id]);
+    expect(host.layer().unplaced()).toEqual([first]);
+    expect(root.querySelector('aside')?.textContent).toContain('aside frame one');
+    expect(root.querySelector('.activity-previews__bubble')?.textContent).toContain('floating row one');
+    host.items.set([{ ...first, data: 'frame two' }, second]);
+    host.reserved.set([area]);
+    await fixture.whenStable();
+    expect(root.querySelector('aside')?.textContent).toContain('aside frame two');
+    expect(root.querySelectorAll('aside .activity-previews__move').length).toBe(1);
+    move('Allow Alpha preview near step');
+    await fixture.whenStable();
+    expect(host.dismissed()).toEqual([]);
+    expect(host.layer().unplaced().length).toBe(2);
+    host.reserved.set([]);
+    await fixture.whenStable();
+    expect(host.layer().unplaced()).toEqual([]);
+    move('Move Alpha preview to sidebar');
+    await fixture.whenStable();
+    host.items.set([{ ...first, id: 'run/a 2' }, second]);
+    await fixture.whenStable();
+    expect(host.layer().unplaced()).toEqual([]);
+    expect(root.querySelectorAll('[data-id]').length).toBe(2);
+    expect(host.selection).toBe('');
   });
 
   it('keeps the selected attempt across immutable updates and forgets it on retry', async () => {

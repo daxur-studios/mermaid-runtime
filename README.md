@@ -154,14 +154,16 @@ source of evidence even when the user pans the node out of view.
 readonly items = signal<readonly MermaidRuntime.ActivityPreview<{ message: string }>[]>([
   { id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list', data: { message: 'Waiting' } },
 ]);
+readonly dismissed = signal<readonly string[]>([]);
 ```
 
 ```html
 <ng-template #evidence let-data>{{ data.message }}</ng-template>
 <mr-graph-canvas #canvas [nodes]="nodes()" [showDetail]="true">
-  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence" />
+  <mr-activity-previews #live overlay [canvas]="canvas" [items]="items()" [content]="evidence"
+    [(dismissedIds)]="dismissed" />
   <aside detail>
-    <mr-activity-previews [items]="live.unplaced()" [content]="evidence" />
+    <mr-activity-previews [items]="live.unplaced()" [content]="evidence" [(dismissedIds)]="dismissed" />
   </aside>
 </mr-graph-canvas>
 ```
@@ -176,8 +178,14 @@ readonly items = signal<readonly MermaidRuntime.ActivityPreview<{ message: strin
 - Nearby previews can share a card. Tab selection moves the pointer. Use
   `live.select(attemptId)` to bring a tab forward. `(itemSelected)` emits the item
   on selection or enlargement. Enlarge opens a dialog when the card cannot grow in place.
+- Share `[(dismissedIds)]` between both instances to let users move the selected
+  preview to the sidebar. Only an explicit move changes this list. The attempt stays
+  live in `unplaced()` across updates, panning and resizing. The sidebar button lets
+  it float again when its node is visible and space allows. Omit both bindings
+  to hide the controls. Have the host prune finished ids from the signal, even
+  when the sidebar is closed.
 - `live.unplaced()` returns items without a card or tab, including missing, partially
-  visible and crowded anchors. If more than five attempts are fully visible the entire
+  visible and crowded anchors. If more than five eligible attempts are fully visible the entire
   set uses the sidebar. Inline lists have no such limit. Use `[reserved]` for extra
   obstacles as `GraphRect[]` relative to the viewport in CSS pixels. The overlay never
   pans or zooms. It reserves the bounds of rendered Mermaid paths, edge labels and
@@ -509,6 +517,11 @@ poll. Enlarge a card or zoom out to try tabs. Arrow keys switch the pointer and
 outline between steps. Scroll the SQL list and restore the card. **Advance tick**
 twice to finish both checks. **Reset** restores the ordinary Kafka and SQL pair.
 
+In Trip and Random graph, use the sidebar icon beside Enlarge to move just
+the current tab to **Step details**. Its evidence keeps updating there even
+when the graph has room again. Use the reverse arrow in Step details to let
+the preview float again. This choice lasts for the current attempt only.
+
 Select **3 steps**, **4 steps** or **5 steps** beside the button before opening
 the example to try nested checks. At five steps, compare the cache list with
 the wide routes table, enlarge Playwright and switch tabs with the arrow keys,
@@ -517,6 +530,16 @@ remaining checks. Previews that cannot fit beside their nodes appear in Step
 details. The sample uses simulated data and never opens a browser. With
 **Keep view in URL** enabled, a copied link opens the same sample size and
 camera position at the initial paused tick.
+
+**Trip diagnostics.** Choose **Preview diagnostics** in Step details to pause
+three checks on the same trip. Advance three ticks to see command output, a
+saved event filtered by trip number and a comparison with the submitted depot.
+Select a finished node to inspect its result. To reproduce a failure, reset,
+pick **CLI exit code 1**, **Log timeout** or **Depot mismatch** under **Trip
+diagnostics** in Scenario and preview again. The
+[mismatch example](http://localhost:4200/workflows/trip?camera=v1~diagnostics-check~LR~subflows~alternate~normal~10~trip-1-phase-4/trip-1-phase-4-checks~fit)
+uses [synthetic observations](projects/demo/src/app/trip-diagnostics.ts).
+No command runs and no service logs are read.
 
 For one simulated check, choose **Preview browser step**, open **Feature readiness**
 and advance three ticks. **Show simulated frames** enables browser previews during

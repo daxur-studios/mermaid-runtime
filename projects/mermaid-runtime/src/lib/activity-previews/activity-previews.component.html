@@ -28,6 +28,16 @@
         <path [attr.d]="large ? 'M10 4v6H4M14 4v6h6M20 14h-6v6M10 20v-6H4' : 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6'"/>
       </svg>
     </button>
+    @if (!modalItem() && dismissedIds() && (!inline || dismissedIds()?.includes(step.id))) {
+      @let action = inline ? 'Allow ' + step.label + ' preview near step' : 'Move ' + step.label + ' preview to sidebar';
+      <button type="button" class="activity-previews__move" [title]="action" [attr.aria-label]="action"
+        (click)="changePlacement(step.id, !!inline)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <path [attr.d]="inline ? 'M15 4v16M12 12H6m3-3-3 3 3 3' : 'M15 4v16M6 12h6m-3-3 3 3-3 3'"/>
+        </svg>
+      </button>
+    }
   </header>
   @for (current of [step]; track current.id) {
     <div #body class="activity-previews__body" tabindex="0" [attr.role]="tabs ? 'tabpanel' : null"

@@ -61,6 +61,10 @@ export class ActivityPreviewsComponent<T = unknown> {
   readonly canvas = input<GraphCanvasComponent | null>(null);
   /** Extra obstacles in canvas viewport pixels, e.g. projected menus. Defaults to none. */
   readonly reserved = input<readonly GraphRect[]>([]);
+  /** Attempts kept inline by the user. Omit (null) to hide both placement controls. */
+  readonly dismissedIds = input<readonly string[] | null>(null);
+  /** Only explicit dismiss and restore actions change the host's list of attempt ids. */
+  readonly dismissedIdsChange = output<readonly string[]>();
   /** Raised when selecting a preview by tab, enlargement or select(). */
   readonly itemSelected = output<Preview<T>>();
 
@@ -123,9 +127,11 @@ export class ActivityPreviewsComponent<T = unknown> {
       obstacles.push(box);
     }
     // Missing children in a collapsed group must not hide unrelated visible previews.
+    // A dismissed step still occupies space as a node. Only its preview leaves the layout.
+    const dismissed = new Set(this.dismissedIds());
     const targets = this.anchors().flatMap(({ nodeId, size, id }, index) => {
       const rect = nodes.get(nodeId);
-      return rect ? [{ rect, size, index, id }] : [];
+      return rect && !dismissed.has(id) ? [{ rect, size, index, id }] : [];
     });
     if (targets.length) for (const rect of this.edges()) obstacles.push(project(rect));
     return { area, obstacles, targets, flow: canvas.direction() };
@@ -244,6 +250,12 @@ export class ActivityPreviewsComponent<T = unknown> {
       if (!this.moving() && this.expanded() === null) this.grouped.set(this.normal().some(box => box.indices.length > 1));
       if (this.expanded() !== null && !this.large().length) this.expanded.set(null);
     });
+  }
+
+  protected changePlacement(id: string, inline: boolean): void {
+    const ids = this.dismissedIds();
+    if (!ids || ids.includes(id) !== inline) return;
+    this.dismissedIdsChange.emit(inline ? ids.filter(key => key !== id) : [...ids, id]);
   }
 
   protected toggleSize(step: Preview<T>): void {
