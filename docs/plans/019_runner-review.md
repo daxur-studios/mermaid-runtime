@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. [Release 0.2.0 preparation](../engineering-records/019_runner-review.md#2026-12-14--release-preparation) passed locally. Verify hosted CI and distribution. [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) used synthetic runs. Production evidence remains open. Mobile refinement is lower priority. [Session ledger](../runbook/00_index.md)
+Status: In progress. [Release 0.2.0](../engineering-records/019_runner-review.md#2026-12-14--release-preparation) is on npm. Hosted CI passed. [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) used synthetic runs. Production evidence remains open. Mobile refinement is lower priority. [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -21,7 +21,7 @@ Status: In progress. [Release 0.2.0 preparation](../engineering-records/019_runn
 - [x] Fix returning to an oversized overview even with no manual zoom. Compare rendered bounds to the usable viewport after the camera settles. Cover both directions, nested returns and the clipped phone layout before adding view persistence.
 - [x] Make capture tooling optional and add the strict consumer, demo build and demo tests to CI.
 - [x] Verify a fresh install with an empty cache and no private archive.
-- [ ] Verify the hosted CI workflow with no private archive.
+- [x] Verify the hosted CI workflow with no private archive.
 - [x] Use the Mermaid configuration schema from a required peer. Check both viewers and the config in a strict TypeScript consumer without the optional Markdown peer.
 - [x] Compile the activity preview example from the README against the built package with strict Angular template checks. Check the shipped skill has the same template.
 - [x] Compile the shared viewer and packaged host adapter separately and check the documented required peer ranges.

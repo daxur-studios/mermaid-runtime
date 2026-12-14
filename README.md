@@ -12,6 +12,10 @@ Required [peers](#installation) are unchanged. For an agent working in your app,
 `node_modules/@daxur-studios/mermaid-runtime/skills/mermaid-runtime/SKILL.md`
 or the [source skill](projects/mermaid-runtime/.agents/skills/mermaid-runtime/SKILL.md).
 
+Run the install inside your Angular 20 app. If npm reports `ERESOLVE` mentioning
+`@angular/forms@21`, align `@angular/forms` and `@angular/platform-browser` with
+the app's `@angular/core` and `@angular/common` version before retrying.
+
 1. **Check the camera.** Switch between a small and a large flow, then enter and leave a subgraph.
    The viewer now fits new layouts. Remove any repeated Fit workaround that overrides manual zoom.
    Add `[viewKey]="run.id"` to remember each level and `[followParallel]="true"` to include
