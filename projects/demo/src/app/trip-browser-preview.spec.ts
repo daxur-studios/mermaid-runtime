@@ -79,6 +79,57 @@ describe('live browser check', () => {
     expect(connections.length).toBe(1);
   });
 
+  it('expires from capture time even when the frame arrives between clock ticks', () => {
+    const stream = start();
+    jasmine.clock().tick(250);
+    const captured = Date.now();
+    jasmine.clock().tick(4500);
+    send(stream, 1, captured);
+    expect(preview.age()).toBe(4);
+    jasmine.clock().tick(499);
+    expect(preview.running()).toBeTrue();
+    jasmine.clock().tick(1);
+    expect(preview.frame()).toBeNull();
+    expect(end).toHaveBeenCalledOnceWith(false);
+  });
+
+  it('rejects late frames and success when a suspended tab processes events before timers', () => {
+    // Jump wall time without draining the pending timer queue.
+    const suspend = (ms: number) => jasmine.clock().mockDate(new Date(Date.now() + ms));
+    const launch = start();
+    suspend(12000);
+    send(launch, 1);
+    expect(preview.message()).toContain('timed out');
+    const stale = start();
+    send(stale, 1);
+    suspend(5000);
+    send(stale, 2);
+    expect(preview.message()).toContain('expired');
+    const latePass = start();
+    send(latePass, 1);
+    suspend(5000);
+    latePass.dispatchEvent(new Event('passed'));
+    expect(preview.message()).toContain('expired');
+    expect(end.calls.allArgs()).toEqual([[false], [false], [false]]);
+    expect(progress.calls.allArgs()).toEqual([[1], [1]]);
+  });
+
+  it('keeps a retry alive past the old deadline and ignores queued terminal events', () => {
+    const old = start();
+    send(old, 3);
+    jasmine.clock().tick(4500);
+    const retry = start();
+    send(retry, 1);
+    jasmine.clock().tick(1000);
+    send(old, 4);
+    for (const event of ['busy', 'passed', 'failed', 'error']) old.dispatchEvent(new Event(event));
+    expect(end).not.toHaveBeenCalled();
+    expect(preview.frame()?.sequence).toBe(1);
+    expect(preview.age()).toBe(1);
+    retry.dispatchEvent(new Event('passed'));
+    expect(end).toHaveBeenCalledOnceWith(true);
+  });
+
   it('ends a stalled launch, disconnection, invalid frame or failed check without passing', () => {
     start();
     jasmine.clock().tick(12000);

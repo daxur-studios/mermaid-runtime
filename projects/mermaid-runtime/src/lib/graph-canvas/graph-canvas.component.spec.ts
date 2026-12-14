@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import mermaid from 'mermaid';
 import type { MermaidRuntime } from '../task-graph-model';
 import { GraphCanvasComponent } from './graph-canvas.component';
 
@@ -83,6 +84,65 @@ describe('GraphCanvasComponent run and navigation state', () => {
     fixture.componentRef.setInput('progressRings', 'always');
     await tick(75, [], 'failed');
     expect(getComputedStyle(traces()[0]).stroke).toBe('rgb(244, 67, 54)');
+  });
+
+  it('keeps the latest thumbnail and status after switching A → B → A with renders in flight', async () => {
+    const { fixture, canvas, update } = createCanvas();
+    const render = mermaid.render.bind(mermaid);
+    const finish: Array<(marker: string) => void> = [];
+    spyOn(mermaid, 'render').and.callFake((id, source, container) => {
+      if (!id.startsWith('mr-sg-preview-')) return render(id, source, container);
+      return new Promise(resolve => finish.push(marker => resolve({
+        diagramType: 'flowchart',
+        svg: `<svg data-result="${marker}"><g class="node" id="${marker}-flowchart-n0-0"></g></svg>`,
+      })));
+    });
+    const parent = (id: string, status: MermaidRuntime.NodeStatus): MermaidRuntime.Node => ({
+      id: 'batch', title: 'Batch', status: 'running',
+      subgraph: { nodes: [{ id, title: id, status }], transitions: [] },
+    });
+    fixture.componentRef.setInput('showSubgraphStack', false);
+    const settled = new Promise<void>(resolve => canvas.renderSettled.subscribe(() => resolve()));
+    update([parent('A', 'undone')]);
+    await settled;
+    const wrap = fixture.nativeElement.querySelector('.task-graph-node-subgraph-preview') as HTMLElement;
+    for (const child of [parent('B', 'running'), parent('A', 'running'), parent('A', 'failed')]) {
+      update([child]);
+      await new Promise(requestAnimationFrame);
+    }
+    expect(finish.length).toBe(3);
+    finish[2]('latest');
+    await new Promise(requestAnimationFrame);
+    const thumbnail = wrap.querySelector('svg');
+    expect(thumbnail?.querySelector('.node.failed')).toBeTruthy();
+    finish[1]('middle');
+    finish[0]('original');
+    await new Promise(requestAnimationFrame);
+    expect(wrap.isConnected).toBeTrue();
+    expect(wrap.querySelector('svg')).toBe(thumbnail);
+    expect(thumbnail?.getAttribute('data-result')).toBe('latest');
+  });
+
+  it('uses recorded time for a parallel wait when replay advances and rewinds', async () => {
+    const { fixture, canvas, update } = createCanvas();
+    fixture.componentRef.setInput('showTimes', true);
+    const start = '2026-01-01T00:00:01Z';
+    const step = { id: 'poll', title: 'Poll database', status: 'running', startedAt: start };
+    const event = { seq: 1, kind: 'node-started', nodeId: 'poll', at: start };
+    fixture.componentRef.setInput('replayEvent', event);
+    const settled = new Promise<void>(resolve => canvas.renderSettled.subscribe(() => resolve()));
+    update([step], true);
+    await settled;
+    const badge = () => fixture.nativeElement.querySelector('.graph-canvas__mermaid .node .mr-node-progress-badge text')?.textContent;
+    expect(badge()).toBe('0 ms');
+    fixture.componentRef.setInput('replayEvent', { ...event, seq: 2, nodeId: 'verify', at: '2026-01-01T00:00:04Z' });
+    fixture.detectChanges();
+    await new Promise(requestAnimationFrame);
+    expect(badge()).toBe('3.0 s');
+    fixture.componentRef.setInput('replayEvent', event);
+    fixture.detectChanges();
+    await new Promise(requestAnimationFrame);
+    expect(badge()).toBe('0 ms');
   });
 
   it('ignores replay completions and reports the following live result once with pulses off', () => {

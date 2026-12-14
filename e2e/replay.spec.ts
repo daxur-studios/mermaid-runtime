@@ -30,3 +30,43 @@ test('replay can step, rewind and exit without replacing the graph', async ({ pa
   await expect(nodes.and(page.locator('.running, .done'))).toHaveCount(0);
   await expect(page.locator('mr-graph-canvas')).toHaveAttribute('data-render-generation', String(generation));
 });
+
+test('a failed review rewinds and retries with a pausable progress badge', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/graph-interactions/replay');
+  const generation = await waitForStableGraph(page);
+  const player = page.locator('mr-task-graph-replay');
+  const slider = player.getByRole('slider');
+  const nodes = page.locator('.graph-canvas__mermaid .node');
+  const build = nodes.filter({ hasText: 'Build output' });
+  const review = nodes.filter({ hasText: 'Quality review' });
+  await player.getByRole('button', { name: /Replay timeline/ }).click();
+  await slider.fill('14');
+  await expect(review).toHaveClass(/\bfailed\b/);
+  await expect(player).toContainText('Missing summary');
+  await player.getByTitle('Step forward').click();
+  await expect(player).toContainText('Traversed to build.');
+  await player.getByTitle('Step forward').click();
+  await expect(player).toContainText('Retry with summary');
+  await expect(build).toHaveClass(/\brunning\b/);
+  await expect(review).not.toHaveClass(/\b(failed|done|running)\b/);
+
+  await player.getByRole('combobox').selectOption('2000');
+  await player.getByTitle('Play', { exact: true }).click();
+  const badge = build.locator('.mr-node-progress-badge text');
+  await expect(badge).toHaveText(/^[1-4]0%$/);
+  await player.getByTitle('Pause').click();
+  const paused = (await badge.textContent())!;
+  await page.clock.fastForward(6000);
+  await expect(slider).toHaveValue('16');
+  await expect(badge).toHaveText(paused);
+  await player.getByRole('combobox').selectOption('200');
+  await player.getByTitle('Play', { exact: true }).click();
+  await expect(player.getByTitle('Play', { exact: true })).toBeDisabled();
+  await expect(review).toHaveClass(/\bdone\b/);
+  await expect(nodes.filter({ hasText: 'Deliver' })).toHaveClass(/\bdone\b/);
+  await slider.fill('14');
+  await expect(review).toHaveClass(/\bfailed\b/);
+  await expect(page.locator('[data-banner="run-failed"], [data-banner="run-complete"]')).toHaveCount(0);
+  await expect(page.locator('mr-graph-canvas')).toHaveAttribute('data-render-generation', String(generation));
+});

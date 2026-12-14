@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
@@ -9,7 +10,17 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { getNodeDurationMs } from '../graph-canvas/run-summary.utils';
 import { MermaidRuntime } from '../task-graph-model';
+
+/** The normal delay between recorded events. */
+const NORMAL_DELAY_MS = 1100;
+/** Keep the original ten-point animation steps, spanning two normal event delays. */
+const PROGRESS_TICKS_PER_EVENT = 5;
+/** Percentage shown for each tick of simulated playback. */
+const PROGRESS_STEP_PERCENT = 10;
+/** Reserve the final tick for a recorded completion. */
+const COMPLETE_PERCENT = 100;
 
 /**
  * Reusable execution timeline replay player.
@@ -25,6 +36,7 @@ import { MermaidRuntime } from '../task-graph-model';
   templateUrl: './task-graph-replay.component.html',
   styleUrl: './task-graph-replay.component.scss',
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskGraphReplayComponent {
   private readonly destroyRef = inject(DestroyRef);
@@ -52,7 +64,10 @@ export class TaskGraphReplayComponent {
   protected readonly isReplaying = signal(false);
   protected readonly isPlaying = signal(false);
   protected readonly currentSeq = signal(0);
-  protected readonly playbackSpeed = signal(1100); // delay in ms
+  protected readonly playbackSpeed = signal(NORMAL_DELAY_MS);
+  private readonly stepFraction = signal(0);
+  private stepStartedAt = 0;
+  private replayTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly maxSeq = computed(() => this.events().length);
 
@@ -79,35 +94,35 @@ export class TaskGraphReplayComponent {
     return this.reconstructedState().currentNodeId;
   });
 
-  private readonly progressMap = signal<Record<string, number>>({});
-  private readonly progressFills = new Map<string, { startedAt: number; fillMs: number }>();
-  private progressTimer: ReturnType<typeof setInterval> | null = null;
-  private replayTimer: ReturnType<typeof setTimeout> | null = null;
-
-  // Constants for progress ticking
-  private readonly PROGRESS_FILL_MS = 2200;
-  private readonly PROGRESS_STEP_PERCENT = 10;
-  private readonly PROGRESS_RUNNING_CAP_PERCENT = 90;
-  private readonly PROGRESS_COMPLETE_PERCENT = 100;
-  private readonly PROGRESS_START_PERCENT = 0;
-  private readonly PROGRESS_TICK_MS = (this.PROGRESS_FILL_MS * this.PROGRESS_STEP_PERCENT) / this.PROGRESS_COMPLETE_PERCENT;
+  // Live task pages can supply a finished snapshot. Never show its results in an earlier attempt.
+  private readonly definitions = computed(() => this.baseNodes().map(({
+    startedAt, endedAt, durationMs, error, progressPercent, progressLabel, activeChildNodeProgresses, ...node
+  }) => node));
 
   protected readonly nodes = computed<MermaidRuntime.Node[]>(() => {
-    const state = this.reconstructedState();
-    const progress = this.progressMap();
+    const { attempts } = this.reconstructedState();
+    const progressIds = this.progressNodeIdsSet();
     const labels = this.progressLabels();
 
-    return this.baseNodes().map((def) => {
-      const progressPercent = progress[def.id];
-      const time = state.timestampsMap[def.id];
-      return {
-        ...def,
-        status: state.statusMap[def.id] ?? 'undone',
-        ...(time ? { startedAt: time.startedAt, endedAt: time.endedAt } : {}),
-        ...(progressPercent != null
-          ? { progressPercent, progressLabel: labels[def.id] }
-          : {}),
-      };
+    return this.definitions().map((def) => {
+      const attempt = attempts.get(def.id);
+      const node: MermaidRuntime.Node = { ...def, status: attempt?.status ?? 'undone' };
+      if (!attempt) return node;
+      if (attempt.startedAt) node.startedAt = attempt.startedAt;
+      if (attempt.endedAt) {
+        node.endedAt = attempt.endedAt;
+        const duration = getNodeDurationMs(node);
+        if (duration !== null) node.durationMs = duration;
+      }
+      if (node.status === 'complete') {
+        node.progressPercent = COMPLETE_PERCENT;
+      } else if (node.status === 'running' && progressIds.has(def.id)) {
+        const elapsed = this.currentSeq() - attempt.startSeq + this.stepFraction();
+        const ticks = Math.floor(elapsed * PROGRESS_TICKS_PER_EVENT);
+        node.progressPercent = Math.min(COMPLETE_PERCENT - PROGRESS_STEP_PERCENT, ticks * PROGRESS_STEP_PERCENT);
+      }
+      if (node.progressPercent != null) node.progressLabel = labels[def.id];
+      return node;
     });
   });
 
@@ -116,12 +131,6 @@ export class TaskGraphReplayComponent {
     effect(() => {
       const _ = this.events();
       this.resetReplay();
-    });
-
-    // Sync progress ticks whenever state changes
-    effect(() => {
-      const state = this.reconstructedState();
-      this.syncProgressWithState(state.statusMap);
     });
 
     // Emit state changes to host
@@ -139,99 +148,104 @@ export class TaskGraphReplayComponent {
       });
     });
 
-    this.destroyRef.onDestroy(() => {
-      this.clearReplayTimer();
-      this.clearProgressTicker();
-    });
+    this.destroyRef.onDestroy(() => this.clearReplayTimer());
   }
 
-  // Playback Control Actions
   public startReplay(): void {
-    this.clearReplayTimer();
-    this.resetProgress();
-    this.currentSeq.set(0);
+    this.resetReplay();
     this.isReplaying.set(true);
-    this.isPlaying.set(true);
-    this.runPlayback();
+    this.playReplay();
   }
 
   public stopReplay(): void {
-    this.clearReplayTimer();
-    this.isPlaying.set(false);
+    this.resetReplay();
     this.isReplaying.set(false);
-    this.currentSeq.set(0);
   }
 
   protected resetReplay(): void {
-    this.clearReplayTimer();
-    this.isPlaying.set(false);
-    this.currentSeq.set(0);
-    this.resetProgress();
+    this.seek(0);
   }
 
   protected playReplay(): void {
-    if (this.currentSeq() >= this.maxSeq()) {
-      this.currentSeq.set(0);
-    }
+    if (this.currentSeq() >= this.maxSeq()) return;
     this.isPlaying.set(true);
     this.runPlayback();
   }
 
   protected pauseReplay(): void {
-    this.clearReplayTimer();
-    this.isPlaying.set(false);
+    if (this.isPlaying()) {
+      this.stepFraction.set(this.elapsedFraction());
+      this.clearReplayTimer();
+      this.isPlaying.set(false);
+    }
   }
 
   protected stepForward(): void {
-    this.pauseReplay();
-    if (this.currentSeq() < this.maxSeq()) {
-      this.currentSeq.update((seq) => seq + 1);
-    }
+    this.seek(Math.min(this.currentSeq() + 1, this.maxSeq()));
   }
 
   protected stepBack(): void {
-    this.pauseReplay();
-    if (this.currentSeq() > 0) {
-      this.currentSeq.update((seq) => seq - 1);
-    }
+    this.seek(Math.max(this.currentSeq() - 1, 0));
   }
 
   protected goToStart(): void {
-    this.pauseReplay();
-    this.currentSeq.set(0);
-    this.resetProgress();
+    this.seek(0);
   }
 
   protected goToEnd(): void {
-    this.pauseReplay();
-    this.currentSeq.set(this.maxSeq());
+    this.seek(this.maxSeq());
   }
 
   protected onSliderInput(event: Event): void {
-    this.pauseReplay();
-    const val = Number((event.target as HTMLInputElement).value);
-    this.currentSeq.set(val);
+    this.seek(Number((event.target as HTMLInputElement).value));
+  }
+
+  private seek(seq: number): void {
+    this.clearReplayTimer();
+    this.isPlaying.set(false);
+    this.currentSeq.set(seq);
+    this.stepFraction.set(0);
   }
 
   protected setPlaybackSpeed(speedStr: string): void {
-    const speed = Number(speedStr);
-    this.playbackSpeed.set(speed);
-    if (this.isPlaying()) {
-      this.clearReplayTimer();
-      this.runPlayback();
-    }
+    const playing = this.isPlaying();
+    this.pauseReplay();
+    this.playbackSpeed.set(Number(speedStr));
+    if (playing) this.playReplay();
   }
 
+  private elapsedFraction(): number {
+    return Math.min(1, (performance.now() - this.stepStartedAt) / this.playbackSpeed());
+  }
+
+  /** One clock drives both the event and its animation, including partial steps on resume. */
   private runPlayback(): void {
     if (this.currentSeq() >= this.maxSeq()) {
       this.isPlaying.set(false);
       return;
     }
-    const delay = this.playbackSpeed();
+    this.stepStartedAt = performance.now() - this.stepFraction() * this.playbackSpeed();
+    this.scheduleTick();
+  }
+
+  private scheduleTick(): void {
+    const { attempts } = this.reconstructedState();
+    const animate = [...this.progressNodeIdsSet()].some(id => attempts.get(id)?.status === 'running');
+    const ticks = animate ? PROGRESS_TICKS_PER_EVENT : 1;
+    const next = Math.min(1, (Math.floor(this.stepFraction() * ticks) + 1) / ticks);
+    const due = this.stepStartedAt + next * this.playbackSpeed();
     this.replayTimer = setTimeout(() => {
-      this.currentSeq.update((seq) => seq + 1);
+      this.replayTimer = null;
+      const fraction = Math.max(next, this.elapsedFraction());
+      if (fraction < 1) {
+        this.stepFraction.set(fraction);
+        this.scheduleTick();
+        return;
+      }
+      this.stepFraction.set(0);
+      this.currentSeq.update(seq => seq + 1);
       this.runPlayback();
-    }, delay);
+    }, Math.ceil(due - performance.now()));
   }
 
   private clearReplayTimer(): void {
@@ -240,138 +254,47 @@ export class TaskGraphReplayComponent {
       this.replayTimer = null;
     }
   }
-
-  // Progress Bar ticking
-  private syncProgressWithState(statuses: Record<string, MermaidRuntime.NodeStatus>): void {
-    const now = performance.now();
-    const next = { ...this.progressMap() };
-    let changed = false;
-
-    const progressIds = this.progressNodeIdsSet();
-
-    for (const node of this.baseNodes()) {
-      const status = statuses[node.id] ?? 'undone';
-      if (status === 'running' && progressIds.has(node.id)) {
-        if (!this.progressFills.has(node.id)) {
-          this.progressFills.set(node.id, { startedAt: now, fillMs: this.PROGRESS_FILL_MS });
-          next[node.id] = this.PROGRESS_START_PERCENT;
-          changed = true;
-        }
-      } else if (status === 'complete') {
-        const wasFilling = this.progressFills.delete(node.id);
-        if (wasFilling || next[node.id] !== this.PROGRESS_COMPLETE_PERCENT) {
-          next[node.id] = this.PROGRESS_COMPLETE_PERCENT;
-          changed = true;
-        }
-      } else {
-        const wasFilling = this.progressFills.delete(node.id);
-        if (wasFilling || next[node.id] != null) {
-          delete next[node.id];
-          changed = true;
-        }
-      }
-    }
-
-    if (changed) {
-      this.progressMap.set(next);
-    }
-    this.ensureProgressTicker();
-  }
-
-  private ensureProgressTicker(): void {
-    if (this.progressTimer !== null) return;
-    this.progressTimer = setInterval(() => this.tickProgress(), this.PROGRESS_TICK_MS);
-  }
-
-  private tickProgress(): void {
-    if (this.progressFills.size === 0) {
-      this.clearProgressTicker();
-      return;
-    }
-    const now = performance.now();
-    const next = { ...this.progressMap() };
-    let changed = false;
-
-    for (const [id, fill] of this.progressFills) {
-      const elapsedPercent = ((now - fill.startedAt) / fill.fillMs) * this.PROGRESS_COMPLETE_PERCENT;
-      const stepped = Math.min(
-        this.PROGRESS_RUNNING_CAP_PERCENT,
-        Math.floor(elapsedPercent / this.PROGRESS_STEP_PERCENT) * this.PROGRESS_STEP_PERCENT
-      );
-      if (next[id] !== stepped) {
-        next[id] = stepped;
-        changed = true;
-      }
-    }
-    if (changed) this.progressMap.set(next);
-  }
-
-  private clearProgressTicker(): void {
-    if (this.progressTimer !== null) {
-      clearInterval(this.progressTimer);
-      this.progressTimer = null;
-    }
-  }
-
-  private resetProgress(): void {
-    this.clearProgressTicker();
-    this.progressFills.clear();
-    this.progressMap.set({});
-  }
 }
 
-/**
- * Reconstructs the execution status of all nodes at a given sequence number.
- */
+interface ReplayAttempt {
+  status: MermaidRuntime.NodeStatus;
+  startSeq: number;
+  startedAt?: string;
+  endedAt?: string;
+}
+
+/** Rebuild the latest attempt of each node, even after seeking across an entire retry. */
 function reconstructStateAtSeq(
   baseNodes: MermaidRuntime.Node[],
   transitions: MermaidRuntime.Transition[],
   events: MermaidRuntime.ExecutionEvent[],
   seq: number
 ) {
-  const statusMap: Record<string, MermaidRuntime.NodeStatus> = {};
-  const timestampsMap: Record<string, { startedAt?: string; endedAt?: string }> = {};
-  let currentNodeId: string | null = null;
-
-  for (const node of baseNodes) {
-    statusMap[node.id] = 'undone';
-  }
-
-  const activeEvents = events.filter((e) => e.seq <= seq);
-
-  for (const event of activeEvents) {
-    if (event.kind === 'node-started' && event.nodeId) {
-      statusMap[event.nodeId] = 'running';
-      currentNodeId = event.nodeId;
-      timestampsMap[event.nodeId] = {
-        ...timestampsMap[event.nodeId],
-        startedAt: event.at,
-      };
-
-      // Reset all downstream nodes reachable via transitions to 'undone'
-      const downstream = getDownstreamNodes(event.nodeId, baseNodes, transitions);
-      for (const downId of downstream) {
-        statusMap[downId] = 'undone';
-        delete timestampsMap[downId];
+  const attempts = new Map<string, ReplayAttempt>();
+  const running = new Set<string>();
+  for (const event of events) {
+    const id = event.nodeId;
+    if (event.seq > seq || !id) continue;
+    if (event.kind === 'node-started') {
+      attempts.set(id, { status: 'running', startSeq: event.seq, startedAt: event.at });
+      running.delete(id);
+      running.add(id);
+      for (const downId of getDownstreamNodes(id, baseNodes, transitions)) {
+        attempts.delete(downId);
+        running.delete(downId);
       }
-    } else if (event.kind === 'node-ended' && event.nodeId) {
-      statusMap[event.nodeId] = event.status || 'complete';
-      timestampsMap[event.nodeId] = {
-        ...timestampsMap[event.nodeId],
+    } else if (event.kind === 'node-ended') {
+      const previous = attempts.get(id);
+      attempts.set(id, {
+        status: event.status ?? 'complete',
+        startSeq: previous?.startSeq ?? event.seq,
+        startedAt: previous?.startedAt,
         endedAt: event.at,
-      };
-
-      if (currentNodeId === event.nodeId) {
-        currentNodeId = null;
-      }
+      });
+      running.delete(id);
     }
   }
-
-  return {
-    statusMap,
-    timestampsMap,
-    currentNodeId,
-  };
+  return { attempts, currentNodeId: [...running].at(-1) ?? null };
 }
 
 /**

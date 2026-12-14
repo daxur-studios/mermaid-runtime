@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. [Previews can use space inside bends](../engineering-records/019_runner-review.md#2026-12-13--space-inside-bends). The [viewer and host adapter](../engineering-records/019_runner-review.md#2026-12-13--copyable-viewer-and-adapter) now compile against the package. Next, check retry timing and pause behaviour. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
+Status: In progress. [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) passed with synthetic runs. Next, assess live evidence in the host. Mobile refinement is lower priority. [Review evidence and reproductions](../engineering-records/019_runner-review.md) · [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -28,9 +28,9 @@ Status: In progress. [Previews can use space inside bends](../engineering-record
 - [x] Reconcile breadcrumbs, selection, menu, rendered graph and path when the root changes. Test switching scenarios while two levels deep, stale paths, and valid paths that arrive before graph data. Keep status ticks free of navigation events.
 - [x] Retain each inline thumbnail SVG across status changes. Apply classes to the correct Mermaid IDs and discard stale asynchronous results. Test child SVG identity, colours and hiding the preview.
 - [x] Settle an empty canvas without a parser error and clear stale SVG and minimap state when asynchronous data is removed.
-- [ ] Force out-of-order preview responses during rapid switches.
+- [x] Force out-of-order inline thumbnail responses during rapid switches, including a return to the first structure.
 - [x] Give replay demo edges stable IDs. Show fallback text for missing metadata.
-- [ ] Check retry timestamps and pause behaviour.
+- [x] Check retry timestamps, pause, speed changes, seeking, parallel focus and recorded elapsed time.
 
 ## 2. Keep the user's place
 
@@ -82,7 +82,8 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 - [ ] Compare [live card placement](#live-card-placement) with inline content using [plan 04](04_rich-node-content-options.md). Avoid reserving room on every node. Keep headed mode and capture availability independent.
 - [x] Prove real screenshots in the existing details slot with a bounded, offline Playwright check. Keep simulated frames separate from headed mode. Exercise cancellation and out-of-order responses.
 - [ ] For production sessions the host supplies sanitised snapshots per action. Accept only the latest frame for the current run, path, step and attempt. Stop capture on exit, cancellation or completion. Hide the live image and clear stale frames. Replay uses recorded evidence only.
-- [ ] Test parallel waits, timeouts, cancellation, retry, delayed frames, keyboard navigation and narrow screens. Verify no SVG replacement on frame or status changes. Use [plan 01](01_interactive-e2e-slice.md) for interactive controls and [plan 06](06_live-run-observability-options.md) for transport alternatives.
+- [x] Test the local demo's [parallel waits, keyboard navigation and narrow screens](../../e2e/parallel-previews.spec.ts) and [timeouts, cancellation, retry and delayed frames](../../e2e/browser-preview.spec.ts). Verify no SVG replacement on frame or status changes.
+- [ ] Keep a selected step readable as other steps advance. Check a dismissible Step details view on phones. Use [plan 01](01_interactive-e2e-slice.md) for interactive controls and [plan 06](06_live-run-observability-options.md) for transport alternatives.
 
 ### Live card placement
 
@@ -167,7 +168,8 @@ Try the three prototypes in Trip at `/workflows/trip?titles=wrap`. Change **Titl
 - [x] Use spring green for progress, retain failure colour and keep simultaneous rings distinct. Place a lone visible trace directly on the border with a zoom-aware minimum.
 - [x] Check geometry, badge order, theme overrides, zoom and switching between one and multiple values.
 - [x] Keep the overall trace on the border as active children change. Move the focus outline beyond child rings. Include a drillable SQL and Kafka comparison and pass running child values from Trip and Random graph.
-- [ ] Check dense graphs in a consuming host, especially many simultaneous steps. Continue the separate public helper and thumbnail work in [plan 11](11_node-progress-and-overlay-fixes.md).
+- [x] Check dense graphs in a consuming host, including eight simultaneous steps.
+- [ ] Continue the separate public helper and thumbnail work in [plan 11](11_node-progress-and-overlay-fixes.md).
 
 ### Stack colours
 

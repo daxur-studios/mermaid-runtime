@@ -415,6 +415,23 @@ Both viewers default to live mode. Replay mutes live pulses, result banners,
 pills and `runSettled` notifications. Restore live data when leaving replay.
 To mute pulses alone during a real run, set `[activityPulses]="false"` (default true).
 
+Provide events in execution order with consecutive `seq` values starting at 1.
+Replacing the events array resets the player to the beginning. A retry starts
+with fresh timing and clears downstream results. List nodes in forward order
+so the player can distinguish forward transitions from loopbacks. If multiple
+steps are running, focus returns to the most recently started one still running.
+
+The player now ignores final timestamps, duration, error and progress fields on
+the supplied nodes. Each attempt gets its own recorded start and end times and
+the duration between them. While replay is active, running node and group times
+advance only when the recorded event timestamp changes. Use `currentEvent.detail`
+for recorded failure context.
+Optional `[progressNodeIds]` animates **simulated** progress. It advances 50
+percentage points per event interval, capped at 90% until completion. Pausing
+freezes both the fill and the time left until the next event. Scrubbing restores
+the fill at the selected event. In the Replay demo, step 14 fails review and
+step 16 retries the build.
+
 ### `GraphCardComponent` & `GraphCardListComponent` — run lists & boards
 
 Render collections or arrays of task graphs as cards in a responsive grid or list, complete with a mini flowchart header, automatic progress derivation, live status badges, and content projection slots:
@@ -587,15 +604,18 @@ browser uses an offline [sample form](scripts/trip-entry.html) and fixed data.
 No user-entered values, target URLs or browser profiles are sent to it. Close the
 terminal with Ctrl+C when finished. Restarting the helper prints a fresh link.
 
-The [demo host](projects/demo/src/app/trip-browser-preview.ts) keeps only the
-latest action screenshot. A stale frame stops the preview after five seconds.
-Opening the running readiness group or changing where previews appear keeps the
-same stream. Cancellation, Reset or leaving readiness closes it. Each attempt
-owns a fresh connection. Switching
-between live and simulated runs never replays live images. A production host
-must redact sensitive content before sending screenshots and correlate each
-stream with its run, path, step and attempt. The library has no browser service
-or Playwright dependency.
+The [demo host](projects/demo/src/app/trip-browser-preview.ts) allows 12 seconds
+for launch and keeps only the latest action screenshot. It expires five seconds
+after capture. A late update or success message cannot revive an expired check,
+even when the browser delayed its timers in a background tab.
+
+Opening the running readiness group or moving the preview to the sidebar keeps
+the same stream. Cancellation, Reset or leaving readiness closes it. A retry
+waits for the cancelled browser to close. It gets a fresh connection and
+preview `id` while `nodeId` still points to the same step. Switching to the
+simulation clears live images. A production host must redact sensitive content
+before sending screenshots and correlate each stream with its run, path, step
+and attempt. The library has no browser service or Playwright dependency.
 
 ### Built-in node overlays
 

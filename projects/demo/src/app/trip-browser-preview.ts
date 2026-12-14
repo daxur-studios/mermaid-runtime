@@ -4,6 +4,8 @@ import { signal } from '@angular/core';
 const START_TIMEOUT_MS = 12_000;
 /** Discard a screenshot once it no longer represents the running action. */
 const FRAME_TIMEOUT_MS = 5_000;
+/** Refresh the whole-second readout without polling between changes. */
+const AGE_INTERVAL_MS = 1_000;
 /** Bound the PNG payload from the local 512 × 320 fixture. */
 const MAX_FRAME_CHARS = 256_000;
 
@@ -26,12 +28,14 @@ export function previewPort(hostname: string, value: string | null): number | nu
  * Each attempt has a separate connection. Closing it invalidates even queued callbacks.
  */
 export class TripBrowserPreview {
+  /** Stable across frames and sidebar moves, distinct on retry of the same graph node. */
+  readonly attempt = signal(0);
   readonly running = signal(false);
   readonly frame = signal<BrowserFrame | null>(null);
   readonly message = signal('');
   readonly age = signal(0);
   private stream: EventSource | null = null;
-  private clock?: ReturnType<typeof setInterval>;
+  private clock?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly connect = (url: string) => new EventSource(url)) {}
 
@@ -39,6 +43,7 @@ export class TripBrowserPreview {
     this.clear();
     const stream = this.connect('http://127.0.0.1:' + port + '/check?headed=' + Number(headed));
     this.stream = stream;
+    this.attempt.update(value => value + 1);
     this.running.set(true);
     const started = Date.now();
     const finish = (message: string, passed = false) => {
@@ -47,8 +52,28 @@ export class TripBrowserPreview {
       this.message.set(message);
       onEnd(passed);
     };
+    // On tab resume a queued message can run before the overdue timer.
+    const isCurrent = (now: number) => {
+      if (this.stream !== stream) return false;
+      const frame = this.frame();
+      const elapsed = now - (frame?.capturedAt ?? started);
+      if (elapsed < (frame ? FRAME_TIMEOUT_MS : START_TIMEOUT_MS)) return true;
+      finish(frame ? 'Preview expired. Check stopped.' : 'Browser launch timed out.');
+      return false;
+    };
+    const updateAge = () => {
+      const now = Date.now();
+      if (!isCurrent(now)) return false;
+      const elapsed = Math.max(0, now - (this.frame()?.capturedAt ?? started));
+      this.age.set(Math.floor(elapsed / AGE_INTERVAL_MS));
+      // Align the next age change and expiry with capture, including delivery time.
+      clearTimeout(this.clock);
+      this.clock = setTimeout(updateAge, AGE_INTERVAL_MS - elapsed % AGE_INTERVAL_MS);
+      return true;
+    };
     stream.addEventListener('frame', event => {
-      if (this.stream !== stream) return;
+      const now = Date.now();
+      if (!isCurrent(now)) return;
       let frame: BrowserFrame;
       try {
         frame = JSON.parse((event as MessageEvent).data);
@@ -64,33 +89,25 @@ export class TripBrowserPreview {
       }
       const previous = this.frame();
       if (frame.sequence <= (previous?.sequence ?? 0) || frame.capturedAt < (previous?.capturedAt ?? started)) return;
-      const age = Date.now() - frame.capturedAt;
+      const age = now - frame.capturedAt;
       if (age < 0 || age >= FRAME_TIMEOUT_MS) return;
       this.frame.set(frame);
-      this.age.set(Math.floor(age / 1000));
-      onFrame(frame.sequence);
+      if (updateAge()) onFrame(frame.sequence);
     });
-    stream.addEventListener('passed', () => finish('Browser check passed.', true));
+    stream.addEventListener('passed', () => {
+      if (isCurrent(Date.now())) finish('Browser check passed.', true);
+    });
     stream.addEventListener('busy', () => finish('Another browser check is running. Try again shortly.'));
     stream.addEventListener('failed', () => finish('Browser check failed. Check the local runner.'));
     stream.addEventListener('error', () => finish('Preview unavailable. Check that the local runner is still open.'));
-    this.clock = setInterval(() => {
-      if (this.stream !== stream) return;
-      const frame = this.frame();
-      const elapsed = Date.now() - (frame?.capturedAt ?? started);
-      if (elapsed >= (frame ? FRAME_TIMEOUT_MS : START_TIMEOUT_MS)) {
-        finish(frame ? 'Preview expired. Check stopped.' : 'Browser launch timed out.');
-      } else {
-        this.age.set(Math.floor(elapsed / 1000));
-      }
-    }, 1000);
+    updateAge();
   }
 
   clear(): void {
     const stream = this.stream;
     this.stream = null;
     stream?.close();
-    clearInterval(this.clock);
+    clearTimeout(this.clock);
     this.running.set(false);
     this.frame.set(null);
     this.message.set('');

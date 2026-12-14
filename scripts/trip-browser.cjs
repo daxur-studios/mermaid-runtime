@@ -51,13 +51,36 @@ async function checkTrip(page, send, signal) {
   await capture('Verify route availability');
 }
 
-/** Serve one ephemeral, origin-bound stream at a time. Tests use the same host as the demo. */
-async function startTripBrowser(origin) {
+/** Release the browser before announcing a result, even if cancellation interrupts launch. */
+async function runCheck(launch, headless, send, signal) {
+  signal.throwIfAborted();
+  const browser = await launch({ headless, timeout: CHECK_TIMEOUT_MS });
+  let closing;
+  const close = () => closing ??= browser.close();
+  // The finally block below handles any close error, including on abort.
+  const interrupt = () => { void close().catch(() => {}); };
+  try {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', interrupt, { once: true });
+    const page = await browser.newPage({ viewport: { width: 512, height: 320 }, offline: true });
+    await checkTrip(page, send, signal);
+  } finally {
+    signal.removeEventListener('abort', interrupt);
+    await close();
+  }
+}
+
+/**
+ * Serve one ephemeral, origin-bound stream at a time. Tests can hold browser shutdown open.
+ * @param {string} origin
+ * @param {(options: import('@playwright/test').LaunchOptions) => Promise<Pick<import('@playwright/test').Browser, 'newPage' | 'close'>>} [launch]
+ */
+async function startTripBrowser(origin, launch = options => chromium.launch(options)) {
   const url = new URL(origin);
   if (url.protocol !== 'http:' || !/^(?:127[.]0[.]0[.]1|(?:[a-z0-9-]+[.])*localhost)$/.test(url.hostname) ||
       url.origin !== origin) throw new Error('Expected a local demo origin, e.g. http://localhost:4200');
 
-  let busy = false;
+  let active = null;
   const server = createServer(async (request, response) => {
     if (request.method !== 'GET' || request.headers.origin !== origin ||
         request.headers.host !== '127.0.0.1:' + server.address().port ||
@@ -72,33 +95,33 @@ async function startTripBrowser(origin) {
     });
     response.flushHeaders();
     const send = (event, data) => response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    if (busy) {
+    const previous = active;
+    if (previous && !previous.signal.aborted) {
       send('busy', {});
       response.end();
       return;
     }
 
-    busy = true;
     const controller = new AbortController();
+    const { signal } = controller;
     const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     response.on('close', () => controller.abort());
-    let browser;
+    // A rapid retry can arrive while Chromium from the cancelled attempt is closing.
+    // Reserve the single slot now, then wait for that browser to exit before launch.
+    const done = Promise.resolve(previous?.done)
+      .then(() => runCheck(launch, request.url.endsWith('0'), send, signal))
+      .then(() => signal.throwIfAborted())
+      .then(() => 'passed', error => {
+        if (!response.destroyed) console.error('Trip check failed:', error.message);
+        return 'failed';
+      });
+    active = { signal, done };
     try {
-      browser = await chromium.launch({ headless: request.url.endsWith('0'), timeout: CHECK_TIMEOUT_MS });
-      controller.signal.throwIfAborted();
-      controller.signal.addEventListener('abort', () => void browser.close(), { once: true });
-      const page = await browser.newPage({ viewport: { width: 512, height: 320 }, offline: true });
-      await checkTrip(page, send, controller.signal);
-      send('passed', {});
-    } catch (error) {
-      if (!response.destroyed) {
-        console.error('Trip check failed:', error.message);
-        send('failed', {});
-      }
+      const result = await done;
+      if (!response.destroyed) send(result, {});
     } finally {
       clearTimeout(timer);
-      await browser?.close();
-      busy = false;
+      if (active?.signal === signal) active = null;
       response.end();
     }
   });

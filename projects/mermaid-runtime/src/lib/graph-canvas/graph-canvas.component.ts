@@ -1296,7 +1296,8 @@ export class GraphCanvasComponent implements AfterViewInit {
     });
 
     effect(() => {
-      const counting = (this.showTimes() || this.zoomBand() === "far") && this.activeNodes().some((node) => node.status === "running" && !!node.startedAt && node.durationMs == null);
+      const counting = !this.replayActive() && (this.showTimes() || this.zoomBand() === "far") &&
+        this.activeNodes().some((node) => node.status === "running" && !!node.startedAt && node.durationMs == null);
       untracked(() => this.syncLiveTimeTimer(counting));
     });
 
@@ -1932,9 +1933,14 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.liveTimeTimer = setInterval(() => this.refreshTimes(), LIVE_TIME_REFRESH_MS);
   }
 
+  /** A historical wait advances only at recorded events. Missing event times leave elapsed badges blank. */
+  private readGraphTimeMs(): number {
+    return this.replayActive() ? Date.parse(this.replayEvent()?.at ?? "") : Date.now();
+  }
+
   /** Rewrites every visible time from the current clock, without touching anything else. */
   private refreshTimes(): void {
-    const nowMs = Date.now();
+    const nowMs = this.readGraphTimeMs();
     for (const node of this.activeNodes()) {
       const element = this.findNodeElement(node.id);
       if (!element) continue;
@@ -2980,7 +2986,7 @@ export class GraphCanvasComponent implements AfterViewInit {
    * camera measures a stable layout and node label sizing never jumps.
    */
   private applyStatusClasses(): void {
-    const nowMs = Date.now();
+    const nowMs = this.readGraphTimeMs();
     const currentId = this.currentNodeId();
     const suppressLivePulses = this.replayActive() || !this.activityPulses();
     const styles = this.effectiveStatusStyles();
@@ -3206,7 +3212,7 @@ export class GraphCanvasComponent implements AfterViewInit {
   private applyNodeProgressBars(): void {
     const visibility = this.progressRings();
     const showChildRings = this.childProgressRings();
-    const nowMs = Date.now();
+    const nowMs = this.readGraphTimeMs();
     for (const node of this.activeNodes()) {
       const element = this.findNodeElement(node.id);
       if (!element) continue;

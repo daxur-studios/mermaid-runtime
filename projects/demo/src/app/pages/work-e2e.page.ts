@@ -43,6 +43,7 @@ const BROWSER_END = BROWSER_START + 1;
 const BROWSER_ACTIONS = 3;
 /** The local sample runs only on this branch of the single-trip fixture. */
 const READINESS_GROUP = 'trip-1-phase-0';
+const BROWSER_STEP = READINESS_GROUP + '-step-3';
 /** Open the two active branches halfway through the simulated synchronization wait. */
 const SYNC_GROUP = 'trip-1-phase-4';
 const PARALLEL_TICK = DEMO_FAIL_TICK - 0.5;
@@ -82,7 +83,7 @@ export class WorkE2ePage {
   private readonly parallelSample = signal(0);
   protected readonly crowded = computed(() => this.parallelSample() > PREVIEW_LIMIT);
   /** Match the distant node to its preview even when multiple checks use the same tool. */
-  protected readonly previewLabel = (node: MermaidRuntime.Node) => this.previews().find(item => item.id === node.id)?.label;
+  protected readonly previewLabel = (node: MermaidRuntime.Node) => this.previews().find(item => item.data.id === node.id)?.label;
   protected readonly hasDiagnostics = computed(() => this.source() === 'trip' && (!!this.diagnostics() || this.parallelSample() > 0));
   private frameSample: string | null = null;
   protected readonly rows = CACHE_ROWS;
@@ -190,6 +191,12 @@ export class WorkE2ePage {
       (hasActivity(step, frames) || (this.hasDiagnostics() && DIAGNOSTIC_STEPS.some(check => check.type === step.type))));
   });
   protected readonly floating = computed(() => !this.stress && this.settings().bubbles);
+  /** Only the real browser check can retry a step within a run. */
+  protected previewId(nodeId: string): string {
+    return nodeId === BROWSER_STEP && this.browser.running()
+      ? nodeId + '-live-' + this.browser.attempt() : nodeId;
+  }
+
   // Follow the run, even when a different level or a hidden panel omits the preview.
   protected readonly dismissed = linkedSignal<MermaidRuntime.Node[], readonly string[]>({
     source: () => this.tick() >= this.limit() ? [] : this.graph().nodes,
@@ -197,7 +204,7 @@ export class WorkE2ePage {
       const ids = previous?.value ?? [];
       if (!ids.length) return ids;
       const active = leaves(nodes).filter(step => step.status === 'running');
-      const remaining = ids.filter(id => active.some(step => step.id === id));
+      const remaining = ids.filter(id => active.some(step => this.previewId(step.id) === id));
       return remaining.length === ids.length ? ids : remaining;
     },
   });
@@ -213,7 +220,7 @@ export class WorkE2ePage {
         : step.type === 'SQL' ? (routes ? 'Routes' : 'Cache')
         : step.title.startsWith('Await depot') ? 'Depot' : 'Trip';
       return {
-        id: step.id, label, title: step.title, data: step,
+        id: this.previewId(step.id), nodeId: step.id, label, title: step.title, data: step,
         size: step.type === 'Playwright' ? 'image' : step.type === 'SQL' ? (routes ? 'table' : 'list') : 'compact',
       };
     });
@@ -581,7 +588,7 @@ export class WorkE2ePage {
     if (!this.port || !this.canCheckBrowser() || this.browser.running()) return;
     const showChild = this.path().length || this.settings().view !== 'subflows';
     this.dismissed.set([]);
-    this.selected.set(showChild ? READINESS_GROUP + '-step-3' : READINESS_GROUP);
+    this.selected.set(showChild ? BROWSER_STEP : READINESS_GROUP);
     this.tick.set(FIRST_BROWSER_TICK);
     this.browser.start(this.port, this.settings().headed, sequence => {
       this.tick.set(BROWSER_START + Math.min(sequence, BROWSER_ACTIONS) / (BROWSER_ACTIONS + 1));

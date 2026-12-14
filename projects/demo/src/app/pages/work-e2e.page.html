@@ -84,13 +84,13 @@
     [farLabel]="crowded() ? previewLabel : null" [farZoomScale]="farZoom()" [mermaidConfig]="labelConfig()"
     [nodes]="graph().nodes" [transitions]="graph().transitions ?? null" [groups]="graph().groups ?? null"
     [groupFlow]="settings().groupFlow" [decorations]="decorations()" [nodeKinds]="nodeKinds()" [showTimes]="settings().times" [direction]="settings().direction" (directionChange)="controls.direction.setValue($event)" [path]="path()" [viewKey]="viewKey()" (graphPathChange)="onPathChange($event)" (renderSettled)="restoreBookmark(canvas)"
-    [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); layer.select($event); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)"
+    [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); layer.select(previewId($event)); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)"
     (nodeContextMenu)="openMenu($event)" [showDetail]="settings().inspector" [showMinimap]="settings().minimap"
     [followExecution]="settings().follow" [followParallel]="true" [activityPulses]="settings().motion" [showSubgraphPreview]="false"
     [rootLabel]="source() === 'random' ? 'Random graph' : 'Trip creation'" (keydown.escape)="canvas.closeContextMenu()">
     <mr-activity-previews #layer overlay overflow="subset" [reserved]="reserved()" [canvas]="canvas" [items]="floating() ? previews() : []"
       [dismissedIds]="dismissed()" (dismissedIdsChange)="movePreview($event, layer)"
-      [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.id)" />
+      [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.data.id)" />
     @if (canvas.contextMenuTarget(); as target) {
       <div #actions overlay class="context-actions" aria-label="Step actions" [style.--menu-x]="menu().x + 'px'" [style.--menu-y]="menu().y + 'px'">
         <strong>{{ target.title }}</strong>
@@ -106,7 +106,7 @@
         }
         <mr-activity-previews [items]="floating() ? layer.unplaced() : previews()"
           [dismissedIds]="floating() ? dismissed() : null" (dismissedIdsChange)="movePreview($event, layer)"
-          [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.id)" />
+          [content]="evidence" [heading]="previewHeading" (itemSelected)="selected.set($event.data.id)" />
         @if (browser.running()) {
           <button (click)="cancelBrowser()">Cancel check</button>
         } @else if (canCheckBrowser()) {

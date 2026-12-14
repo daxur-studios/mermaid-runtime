@@ -1,13 +1,19 @@
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
+import type { Server } from 'node:http';
 import { captureFrame, startTripBrowser } from '../scripts/trip-browser.cjs';
 import { waitForStableGraph } from './fixtures/layout-probe';
 
+function checkPort(server: Server): number {
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected a local TCP listener');
+  return address.port;
+}
+
 /** Each test gets its own loopback server, independent of any manual demo. */
-async function openTrip(page: Page, origin: string) {
-  const server = await startTripBrowser(origin);
-  const port = server.address().port;
+async function openTrip(page: Page, origin: string, launch?: Parameters<typeof startTripBrowser>[1]) {
+  const server = await startTripBrowser(origin, launch);
   try {
-    await page.goto('/workflows/trip?previewPort=' + port);
+    await page.goto('/workflows/trip?previewPort=' + checkPort(server));
     await waitForStableGraph(page);
     return server;
   } catch (error) {
@@ -125,6 +131,118 @@ test('switching live preview surfaces keeps one check and one image', async ({ p
   } finally {
     server.close();
   }
+});
+
+test('an immediate retry waits for the cancelled browser and starts a fresh preview on the same node', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let release!: () => void;
+  const closing = new Promise<void>(resolve => { release = resolve; });
+  let launches = 0;
+  let closes = 0;
+  const server = await openTrip(page, baseURL!, async options => {
+    const first = ++launches === 1;
+    const browser = await chromium.launch(options);
+    return {
+      newPage: browser.newPage.bind(browser),
+      close: async () => {
+        if (first) await closing;
+        await browser.close();
+        closes++;
+      },
+    };
+  });
+  try {
+    const generation = await enterReadiness(page);
+    const run = page.getByRole('button', { name: 'Run live check' });
+    const cancel = page.getByRole('button', { name: 'Cancel check' });
+    const heading = page.locator('[data-preview-id]');
+    const bubble = page.locator('section.activity-previews__bubble');
+    await run.click();
+    await expect(bubble.getByRole('img', { name: 'Fill departure depot' })).toBeVisible({ timeout: 12_000 });
+    const firstId = await heading.getAttribute('data-preview-id');
+    await page.getByRole('button', { name: 'Move Playwright preview to sidebar' }).click();
+    await expect(page.locator('.details [data-preview-id]')).toHaveAttribute('data-preview-id', firstId!);
+    await cancel.click();
+    await expect(heading).toHaveCount(0);
+    const reserved = new Promise<void>(resolve => server.once('request', () => resolve()));
+    await run.click();
+    await reserved;
+    await expect(page.getByText('Opening Chromium…')).toBeVisible();
+    await expect(heading).not.toHaveAttribute('data-preview-id', firstId!);
+    await expect(page.locator('.live-screen img')).toHaveCount(0);
+    expect(launches).toBe(1);
+
+    // A second caller cannot take the retry's reserved slot.
+    const response = await fetch('http://127.0.0.1:' + checkPort(server) + '/check?headed=0', {
+      headers: { Origin: baseURL!, Accept: 'text/event-stream' },
+    });
+    expect(await response.text()).toContain('event: busy');
+    release();
+    await expect(bubble.getByRole('img', { name: 'Open trip entry' })).toBeVisible({ timeout: 12_000 });
+    expect(launches).toBe(2);
+    expect(closes).toBe(1);
+    await expect(page.getByText('Browser check passed.')).toBeVisible({ timeout: 10_000 });
+    expect(closes).toBe(2);
+    await expect(heading).toHaveCount(0);
+    expect(await waitForStableGraph(page)).toBe(generation);
+  } finally {
+    release();
+    server.close();
+  }
+});
+
+test('a delayed frame and result cannot revive an expired attempt or overwrite its retry', async ({ page }) => {
+  // Control message delivery independently of timers, as during a background-tab stall.
+  await page.addInitScript(() => {
+    let attempts = 0;
+    class Stream extends EventTarget {
+      constructor() {
+        super();
+        window.addEventListener('deliver-' + attempts++, event => {
+          const { action, sequence, stalled } = (event as CustomEvent).detail;
+          const now = Date.now;
+          try {
+            if (stalled) Date.now = () => now() + 6000;
+            if (!action) this.dispatchEvent(new Event('passed'));
+            else {
+              const png = document.createElement('canvas').toDataURL().split(',')[1];
+              const data = JSON.stringify({ action, sequence, capturedAt: Date.now(), png });
+              this.dispatchEvent(new MessageEvent('frame', { data }));
+            }
+          } finally {
+            Date.now = now;
+          }
+        });
+      }
+      close() { /* Keep the callbacks to simulate messages already queued at close. */ }
+    }
+    Object.defineProperty(window, 'EventSource', { value: Stream });
+  });
+  const deliver = (index: number, action = '', sequence = 1, stalled = false) =>
+    page.evaluate(({ index, ...detail }) => window.dispatchEvent(new CustomEvent('deliver-' + index, { detail })),
+      { index, action, sequence, stalled });
+  await page.goto('/workflows/trip?previewPort=50000');
+  const generation = await enterReadiness(page);
+  const run = page.getByRole('button', { name: 'Run live check' });
+  const step = page.locator('.graph-canvas__mermaid .node').filter({ hasText: 'Check legacy UI' });
+  await run.press('Enter');
+  await deliver(0, 'Original');
+  await expect(page.getByRole('img', { name: 'Original' })).toBeVisible();
+  await deliver(0, '', 1, true);
+  await expect(page.getByText('Preview expired. Check stopped.')).toBeVisible();
+  await expect(page.locator('.live-screen img')).toHaveCount(0);
+  await expect(step).not.toHaveClass(/\bdone\b/);
+  await run.press('Enter');
+  await deliver(1, 'Retry');
+  await deliver(0, 'Late original', 3);
+  await deliver(0);
+  await expect(page.getByRole('img', { name: 'Retry' })).toBeVisible();
+  await expect(page.locator('.runbar .muted')).toHaveText(/Tick 3\.25$/);
+  await expect(step).toHaveClass(/\brunning\b/);
+  await deliver(1);
+  await expect(step).toHaveClass(/\bdone\b/);
+  await expect(page.locator('.live-screen img')).toHaveCount(0);
+  expect(await waitForStableGraph(page)).toBe(generation);
 });
 
 test('only a transient screenshot failure retries once, without replaying the action', async () => {
