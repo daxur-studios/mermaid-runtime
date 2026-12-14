@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. [Release 0.2.0](../engineering-records/019_runner-review.md#2026-12-14--release-preparation) is on npm. [Media previews](../engineering-records/019_runner-review.md#2026-12-14--media-previews) are implemented locally after that release. [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) used synthetic runs. Production evidence remains open. Mobile refinement is lower priority. [Session ledger](../runbook/00_index.md)
+Status: In progress. [Media previews](../engineering-records/019_runner-review.md#2026-12-14--media-previews) shipped in [0.3.0](https://www.npmjs.com/package/@daxur-studios/mermaid-runtime/v/0.3.0). [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) used synthetic runs. Production evidence remains open. Mobile refinement is lower priority. [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
