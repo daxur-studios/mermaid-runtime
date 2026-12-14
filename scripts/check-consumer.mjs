@@ -21,6 +21,10 @@ const host = ts.createCompilerHost(options);
 const readme = readFileSync('README.md', 'utf8').replaceAll('\r', '');
 const skill = readFileSync('dist/mermaid-runtime/skills/mermaid-runtime/SKILL.md', 'utf8').replaceAll('\r', '');
 const pkg = JSON.parse(readFileSync('dist/mermaid-runtime/package.json', 'utf8'));
+const packageReadme = readFileSync('dist/mermaid-runtime/README.md', 'utf8').replaceAll('\r', '');
+const installCommand = `npm install ${pkg.name}@${pkg.version}`;
+strictEqual(skill.includes(installCommand), true, 'Skill must install the built version');
+strictEqual(readme.includes(installCommand), true, 'Upgrade instructions must include the built version');
 const requiredPeers = Object.fromEntries(Object.entries(pkg.peerDependencies)
   .filter(([name]) => !pkg.peerDependenciesMeta?.[name]?.optional));
 
@@ -34,6 +38,7 @@ function snippet(doc, heading, language) {
 deepStrictEqual(JSON.parse(snippet(readme, '## Installation', 'json')), requiredPeers, 'README required peers');
 deepStrictEqual(JSON.parse(snippet(skill, '## 2. Install and peers', 'json')), requiredPeers, 'Skill required peers');
 const viewer = snippet(readme, '### `TaskGraphComponent` — drop-in viewer', 'typescript');
+const quickStart = snippet(packageReadme, '## Quick start', 'typescript');
 strictEqual(snippet(skill, 'Minimal drop-in:', 'ts'), viewer, 'Skill and README viewer examples differ');
 const adapter = snippet(skill, '## 5. Examples', 'ts');
 const exampleField = snippet(readme, '### Activity previews', 'typescript');
@@ -64,6 +69,7 @@ const example = `
 const sources = new Map([
   [resolve('consumer.ts'), example],
   [resolve('viewer.ts'), viewer],
+  [resolve('quick-start.ts'), quickStart],
   [resolve('adapter.ts'), adapter],
 ].map(([file, source]) => [file, source.replaceAll(`'${pkg.name}'`, "'./dist/mermaid-runtime'")]));
 for (const method of ['fileExists', 'directoryExists']) {

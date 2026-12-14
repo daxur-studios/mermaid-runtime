@@ -2,6 +2,29 @@
 
 An Angular library providing an interactive, pan/zoom task-graph viewer built on Mermaid. Ships a status-coloured flowchart with follow-execution camera, subgraph drill-down, an optional inspector sidebar, and a pluggable ref-loader seam.
 
+## Upgrade from 0.1.0 to 0.2.0
+
+```bash
+npm install @daxur-studios/mermaid-runtime@0.2.0
+```
+
+Required [peers](#installation) are unchanged. For an agent working in your app, point it to
+`node_modules/@daxur-studios/mermaid-runtime/skills/mermaid-runtime/SKILL.md`
+or the [source skill](projects/mermaid-runtime/.agents/skills/mermaid-runtime/SKILL.md).
+
+1. **Check the camera.** Switch between a small and a large flow, then enter and leave a subgraph.
+   The viewer now fits new layouts. Remove any repeated Fit workaround that overrides manual zoom.
+   Add `[viewKey]="run.id"` to remember each level and `[followParallel]="true"` to include
+   concurrent steps when following execution.
+2. **Check the appearance.** Long titles wrap in full. Progress now traces the border in spring green.
+   To keep the previous colour and completed layer brightness, set `--mr-progress-color: var(--app-color-pass)`
+   and `--mr-stack-progress-opacity: 1` on the viewer. Load the Material Icons font for the camera buttons.
+3. **Check [replay](#taskgraphreplaycomponent--execution-timeline-playback).** Pass the player's
+   `isReplaying` and `currentEvent` to `[replayActive]` and `[replayEvent]`. Scrub to the end and
+   verify live completion actions stay silent. Keep the same event array during playback.
+4. **Optional [activity previews](#activity-previews).** Your runner supplies sanitised screenshots,
+   messages or query results. Use the overlay with a sidebar for crowded graphs, or the sidebar alone.
+
 ## Development runbook and plans
 
 The [runbook](docs/runbook/00_index.md) records context, code findings, and design
@@ -69,7 +92,7 @@ Peer dependencies you need in your project:
 }
 ```
 
-The canvas renders directly through Mermaid. The source build exports
+The canvas renders directly through Mermaid. Version 0.2.0 exports
 `MermaidRuntimeConfig` from Mermaid's configuration schema. Both viewers
 work without `ngx-markdown` or `MarkdownModule`. The earlier 0.1.0 release
 references the optional Markdown peer in its declarations.
@@ -349,7 +372,7 @@ Content-agnostic pan/zoom camera. Not Mermaid-specific — use it to wrap any SV
 
 `[direction]` (`'TD' | 'LR'`, two-way via `model()`) sets flow direction; `[backgroundEffect]` (`'dots'` default, `'grid' | 'grid-dots' | 'none' | 'custom'`) controls the viewport background. Built-in patterns adapt to zoom: dot or line spacing never drops below 12 px on screen (zoomed out, it switches to every 4th point, with every 4th point slightly brighter), so the canvas never floods. Style it with `--mr-pattern-ink`, `--mr-pattern-opacity`, `--mr-pattern-size` (world px, default 24), `--mr-pattern-dot-radius` and `--mr-pattern-line-width` on `mr-task-graph`; the older `--app-*graph-grid-*` tokens still apply when those are unset; `[mermaidConfig]` lets advanced hosts override the whole Mermaid render config instead of just `[mermaidTheme]`.
 
-**Camera behaviour in this source build.** The canvas fits each new structural SVG
+**Camera behaviour in 0.2.0.** The canvas fits each new structural SVG
 after it swaps into view, including replacement flows, direction changes and
 subgraph returns. A fitted overview adapts to viewport size changes. A manual
 pan or zoom stays put during status updates. Active follow frames the running
@@ -416,7 +439,10 @@ pills and `runSettled` notifications. Restore live data when leaving replay.
 To mute pulses alone during a real run, set `[activityPulses]="false"` (default true).
 
 Provide events in execution order with consecutive `seq` values starting at 1.
-Replacing the events array resets the player to the beginning. A retry starts
+Replacing the events array resets the player to the beginning. For a live run,
+freeze the events, nodes and transitions together on entry. Hide live evidence
+until exit. When switching runs, recreate the player and clear host replay state
+so a new run opens live. A retry starts
 with fresh timing and clears downstream results. List nodes in forward order
 so the player can distinguish forward transitions from loopbacks. If multiple
 steps are running, focus returns to the most recently started one still running.

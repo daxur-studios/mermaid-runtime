@@ -301,3 +301,10 @@ tags: [runner, testing, navigation, demo]
 - **[action] Code-verified.** A zoneless Angular host pinned the local build, associated camera memory with executions and scenarios, and enabled parallel follow. The host owns the card action layout, matching live runs to previews and cancelling stale initial reads when a push wins.
 - **[verification] Code-verified.** The consumer development build and 15 unit tests passed. Chromium used synthetic data in the actual app. It checked card previews in both themes, a long wrapped label, two concurrent waits in view, unchanged SVG identity on a status push, scenario switching and a simplified preview. Fit all kept 24 nodes in bounds with eight running. Independent zoom restored at 1.04959 on the parent and 0.878212 on the child.
 - **[limits] Open.** No real jobs, production feeds, package publication or clean install. The consumer owns these integration tests. Live evidence from a production runner remains separate work.
+
+## 2026-12-14 — Release preparation
+
+- **[decision] User-reported.** Release 0.2.0 with an [upgrade checklist](../../README.md#upgrade-from-010-to-020) and the [packaged skill](../../projects/mermaid-runtime/.agents/skills/mermaid-runtime/SKILL.md). [Plan 019](../plans/019_runner-review.md#1-protect-the-runner).
+- **[action] Code-verified.** Four brief reviews informed guidance on camera lifetime, overlay coordinates, replay snapshots and the two opacity controls. Corrected the npm guide's Markdown dependency claim. The strict consumer now also checks the install version and compiles the npm quick start.
+- **[verification] Code-verified.** A manifest-only install with a warm cache restored the optional capture tool. A second `npm ci` in an empty directory with an empty cache and no archive installed 699 packages, skipped the tool and passed with warnings. Library build, agent sync check, consumer compilation and npm publish dry run passed. The seven-file package includes the skill.
+- **[limits] Open.** Check hosted CI and registry integrity after distribution.

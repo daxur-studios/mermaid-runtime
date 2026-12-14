@@ -21,10 +21,10 @@ adapts its own data to the `MermaidRuntime.*` model.
 ## 2. Install and peers
 
 ```bash
-npm install @daxur-studios/mermaid-runtime
+npm install @daxur-studios/mermaid-runtime@0.2.0
 ```
 
-Peer dependencies (all but `ngx-markdown` are required):
+Required peers (unchanged from 0.1.0)
 
 ```json
 {
@@ -40,6 +40,8 @@ Peer dependencies (all but `ngx-markdown` are required):
 Both viewers render with Mermaid directly. Neither requires `ngx-markdown`.
 Import `MermaidRuntimeConfig` from the package root. The host app must apply Angular
 Material's theme (`@include mat.theme(...)`) so the M3 design tokens the chrome uses exist.
+Load the Material Icons font for the camera buttons. If they show words such as
+`add` or `remove`, check the font request and the host's offline font setup.
 
 ## 3. Public entry points
 
@@ -111,9 +113,21 @@ The all-in-one: canvas + optional inspector. Key inputs (all optional except `no
 - `[showSubgraphStack]` (true by default) draws stacked cards for rectangular drillable nodes.
 - `[replayActive]` (false by default), `[replayEvent]`, `[activityPulses]` (true by default), `[farZoomScale]`, `[farLabel]`.
 
-Both viewers fit new structural renders unless following an active step. Manual framing
-survives status ticks. Replay suppresses live pulses and completion notifications.
+Both viewers fit new structural renders unless restoring a view or following an active step.
+On upgrade, test flow switches and subgraph returns without any extra Fit call.
+Manual framing survives status ticks. Replay suppresses live pulses and completion notifications.
 Restore live nodes on exit. To mute pulses alone, set `[activityPulses]="false"`.
+
+For separate zoom and pan per subgraph on either viewer, bind `[viewKey]="run.id"`.
+Keep this string stable across levels and ticks. Changing it clears memory. The default
+`null` disables memory. Each viewer keeps the last 32 saved manual paths until destroyed.
+An evicted path or a changed graph definition fits again. Active follow takes priority.
+
+For URL bookmarks the host owns storage and validation. Read `canvas.readView()`
+before leaving. Skip null results. Save the graph version, layout and path with the
+view. After the matching `renderSettled` event, call `canvas.restoreView(view)` once
+to override local framing. Ignore mismatched bookmarks and handle a false return
+by leaving the camera alone. The wrapper exposes its canvas through `canvas()`.
 
 Outputs: `(nodeSelected)`, `(selectionCleared)`, `(nodeContextMenu)`, `(subgraphEntered)`,
 `(subgraphLeft)`, `(graphPathChange)`, `(runSettled)`.
@@ -148,7 +162,9 @@ For example, supply `{ id: 'run/1', nodeId: 'check', label: 'Rows', size: 'list'
 </mr-graph-canvas>
 ```
 
-`overlay` projects into the viewport. `[canvas]` enables floating cards. Omit both and pass
+`overlay` projects into the viewport. `[canvas]` enables floating cards. For custom
+toolbars or handles, pass `[reserved]` an array of `{ x, y, width, height }` rectangles
+in CSS pixels relative to the canvas viewport. Update on resize. Omit overlay and canvas and pass
 all items for a sidebar alone. Missing, offscreen and crowded anchors go to `unplaced()`.
 With more than five fully visible, undismissed attempts, the default `overflow="sidebar"`
 puts them all there. Set `overflow="subset"` on the overlay to try the first four in
@@ -183,7 +199,12 @@ render the standalone component where your layout needs it (or turn it off with
 
 - `<mr-task-graph-replay [events] [baseNodes] [transitions] (stateChange)>` scrubs/plays a
   recorded `MermaidRuntime.ExecutionEvent[]`; `(stateChange)` emits
-  `{ nodes, currentNodeId, currentEvent, isReplaying }` to feed a live viewer.
+  `{ nodes, currentNodeId, currentEvent, isReplaying }`. Bind these respectively to
+  `[nodes]`, `[currentNodeId]`, `[replayEvent]` and `[replayActive]`.
+- Supply events in order with consecutive `seq` starting at 1. Freeze events, nodes and
+  transitions together during playback. A new event array resets the playhead. Hide live
+  previews until exit. When switching runs, recreate the player and clear host replay state.
+  Each retry uses its own recorded times. Use `currentEvent.detail` for recorded failures.
 - `<mr-graph-card [graph] [title] [subtitle] [previewMode] (cardClick)>` renders one run with
   a mini preview header; project slots `[header-actions]`, `[badge]`, `[meta]`, `[actions]`.
   `<mr-graph-card-list [layout] [columns]>` lays cards out in a grid or list with an `[empty]` slot.
@@ -338,13 +359,19 @@ Pass `activeChildNodeProgresses: [75, 25]` in stable step order for two running 
 progress is hidden. Set `[childProgressRings]="false"` for overall progress alone. Override `--mr-progress-color` (spring green, `#00ff7f`)
 or `--mr-progress-min-width` on the viewer if needed. Failed traces use `--app-color-fail`.
 
+On a running stack with visible progress, completed layers dim to 32%. Set
+`--mr-stack-progress-opacity: 1` for the previous brightness. To distinguish the
+running child from its parent, set `--mr-stack-secondary-opacity: 0.32` (default 1).
+This dims the parent shape only while a child layer runs. Each child keeps its
+highlight through its turn, including the last. The finished stack returns to full colour.
+
 The chrome also relies on Angular Material's M3 tokens. Optional decorative variables
 (background pattern `--mr-pattern-ink` / `-opacity` / `-size` / `-dot-radius` / `-line-width`,
 group labels `--mr-group-label-*`, cards `--mr-card-*`) all ship with defaults.
 
 ## 7. Version notes
 
-- Current: `0.1.0`. Peers `@angular/{common,core} ^20.3.0`, `@angular/{cdk,material} ^20.0.0`,
+- Current: `0.2.0`. Peers `@angular/{common,core} ^20.3.0`, `@angular/{cdk,material} ^20.0.0`,
   `mermaid ^11.16.0`, `rxjs ~7.8.0`; `ngx-markdown ^20.1.0` optional.
 - Single entry point: everything is at the package root (`selectors mr-*`).
 - Status values are an open union — extend the five built-ins with `[statusStyles]` and

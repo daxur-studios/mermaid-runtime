@@ -11,6 +11,7 @@ Everything is re-exported from the package root:
 import {
   TaskGraphComponent,         // drop-in viewer (canvas + inspector)
   GraphCanvasComponent,       // canvas only — compose your own chrome
+  ActivityPreviewsComponent,  // floating evidence or an inline list
   GraphInspectorComponent,    // inspector sidebar — project into canvas [detail] slot
   GraphCameraComponent,       // generic pan/zoom wrapper
   MinimapComponent,           // <mr-minimap> — relocatable corner minimap
@@ -134,7 +135,12 @@ Three pieces of chrome render built-in by default: corner minimap, floating zoom
 />
 ```
 
-`(stateChange)` emits `{ nodes, currentNodeId, currentEvent, isReplaying }` — feed `nodes`/`currentNodeId` straight into `<mr-task-graph>`'s `[nodes]`/`[currentNodeId]`.
+`(stateChange)` emits `{ nodes, currentNodeId, currentEvent, isReplaying }`. Bind these to
+`[nodes]`, `[currentNodeId]`, `[replayEvent]` and `[replayActive]` respectively.
+Use consecutive event sequence numbers starting at 1. Freeze events, nodes and transitions
+together during playback. Replacing the events array resets the playhead. Hide live previews
+until exit. Recreate the player and clear host replay state on a run change. Each retry uses
+its own recorded times. Look in `currentEvent.detail` for failure context.
 
 ## Node shape
 

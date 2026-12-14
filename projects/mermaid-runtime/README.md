@@ -11,8 +11,18 @@ npm install @daxur-studios/mermaid-runtime
 ```
 
 Peer dependencies: `@angular/common`, `@angular/core` (`^20.3.0`), `@angular/cdk` (`^20.0.0`),
-`@angular/material` (`^20.0.0`), `mermaid` (`^11.16.0`) and `rxjs` (`~7.8.0`). `ngx-markdown` is
-optional and only needed when you use `GraphCanvasComponent` directly.
+`@angular/material` (`^20.0.0`), `mermaid` (`^11.16.0`) and `rxjs` (`~7.8.0`). Both viewers
+use Mermaid directly. Neither requires `ngx-markdown`.
+
+## Upgrading to 0.2.0
+
+New layouts fit automatically. Use `[viewKey]="run.id"` to remember manual zoom per
+subgraph and `[followParallel]="true"` alongside execution follow for concurrent steps.
+Long titles wrap, progress follows the border and replay uses recorded attempt times.
+See the [upgrade checklist](https://github.com/daxur-studios/mermaid-runtime#upgrade-from-010-to-020).
+
+For coding agents, the installed guide is at
+`node_modules/@daxur-studios/mermaid-runtime/skills/mermaid-runtime/SKILL.md`.
 
 ## Quick start
 
@@ -39,9 +49,10 @@ export class MyPage {
 ## Theming
 
 The canvas paints status colours through CSS custom properties — set at least `--app-color-pass`,
-`--app-color-fail` and `--app-color-warn` (plus their `-bg` variants) or the progress trace and some
-outlines render invisible. Angular Material M3 tokens (`--mat-sys-*`) provide the chrome; a project
-that already applies `mat.theme(...)` has them.
+`--app-color-fail` and `--app-color-warn` (plus their `-bg` variants) for outlines and minimap dots.
+Progress defaults to spring green. Override `--mr-progress-color` on the viewer to change it.
+Apply Angular Material's M3 theme with `mat.theme(...)` and load the Material Icons font
+for the camera buttons.
 
 ## Other components
 
