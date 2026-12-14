@@ -21,7 +21,7 @@ adapts its own data to the `MermaidRuntime.*` model.
 ## 2. Install and peers
 
 ```bash
-npm install @daxur-studios/mermaid-runtime@0.2.0
+npm install @daxur-studios/mermaid-runtime@0.3.0
 ```
 
 Required peers (unchanged from 0.1.0)
@@ -181,6 +181,34 @@ Give each attempt a unique stable id. `nodeId` defaults to that id. Size options
 `image`, `list`, `table` and `compact` (default). The template receives `data` implicitly
 and exposes `let-item="item"` and `let-inline="inline"`. The host owns the subscription,
 replaces sanitised data on each update and removes finished attempts. Templates can remount.
+
+#### Media previews
+
+Import `MediaPreviewComponent` alongside `ActivityPreviewsComponent` from the package root.
+Use this template as `[content]="evidence"` on both the overlay and sidebar above.
+
+```typescript
+readonly items = signal<readonly MermaidRuntime.ActivityPreview<MermaidRuntime.PreviewMedia>[]>([
+  { id: 'run/1', nodeId: 'check', label: 'Video', size: 'image',
+    data: { kind: 'video', src: '/checks/route.webm', alt: 'Checking the route', autoplay: true } },
+]);
+```
+
+```html
+<ng-template #evidence let-media>
+  <mr-media-preview [media]="media" />
+</ng-template>
+```
+
+- For screenshots, replace `data` with a new `{ kind: 'screenshot', src, alt }` per frame.
+  Keep the attempt id stable. For a GIF use `{ kind: 'gif', src, alt }` for the full animation.
+- Use a separate, stable video object per attempt to preserve playback position and pause
+  across tabs, enlargement and sidebar moves. New attempts get fresh objects.
+  Native controls start muted. Optional `autoplay` and `loop` default to false.
+  An optional `poster` URL supplies a still. Reduced motion leaves GIFs and video waiting for Play.
+- Supply trusted URL strings and meaningful alt text. The host captures and redacts evidence.
+  Revoke object URLs you created only when the source is retired, including after retries.
+  Loading and retry UI are built in. Browser codec and autoplay policies apply.
 
 ### 4.4 Relocatable built-in chrome
 
@@ -371,7 +399,7 @@ group labels `--mr-group-label-*`, cards `--mr-card-*`) all ship with defaults.
 
 ## 7. Version notes
 
-- Current: `0.2.0`. Peers `@angular/{common,core} ^20.3.0`, `@angular/{cdk,material} ^20.0.0`,
+- Current: `0.3.0`. Peers `@angular/{common,core} ^20.3.0`, `@angular/{cdk,material} ^20.0.0`,
   `mermaid ^11.16.0`, `rxjs ~7.8.0`; `ngx-markdown ^20.1.0` optional.
 - Single entry point: everything is at the package root (`selectors mr-*`).
 - Status values are an open union — extend the five built-ins with `[statusStyles]` and

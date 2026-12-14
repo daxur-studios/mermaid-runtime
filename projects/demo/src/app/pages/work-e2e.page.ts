@@ -4,7 +4,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { ActivityPreviewsComponent, GraphRect, DEFAULT_FAR_ZOOM_SCALE, buildMermaidRuntimeConfig, GraphCanvasComponent, MermaidRuntime, NodeContextMenuEvent } from '@daxur-studios/mermaid-runtime';
+import { ActivityPreviewsComponent, MediaPreviewComponent, GraphRect, DEFAULT_FAR_ZOOM_SCALE, buildMermaidRuntimeConfig, GraphCanvasComponent, MermaidRuntime, NodeContextMenuEvent } from '@daxur-studios/mermaid-runtime';
 import { decodeBookmark, DemoBookmark, encodeBookmark, hasBookmarkPath } from '../demo-bookmark';
 import { DEMO_NODE_KINDS, REFRESH_ICON } from '../demo-node-kinds';
 import { buildRandomDemo, createRandomSeed, DEFAULT_RANDOM_SIZE, FAILURE_REASONS, withFailureTarget, generateRandomFlow, hasActivity, normaliseSeed, previewMoment, RandomSize, readRandomLimit } from '../random-demo-data';
@@ -64,7 +64,7 @@ const wideConfig = { ...darkConfig, flowchart: { ...darkConfig.flowchart, wrappi
 type TitleMode = 'wrap' | 'wide' | 'short';
 
 @Component({
-  imports: [NgTemplateOutlet, ReactiveFormsModule, GraphCanvasComponent, ActivityPreviewsComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, GraphCanvasComponent, ActivityPreviewsComponent, MediaPreviewComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './work-e2e.page.html',
   styleUrl: './work-e2e.page.scss',

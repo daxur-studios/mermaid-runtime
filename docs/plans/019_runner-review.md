@@ -11,7 +11,7 @@ tags: [runner, demo, camera, testing]
 
 # Runner reliability and demo direction
 
-Status: In progress. [Release 0.2.0](../engineering-records/019_runner-review.md#2026-12-14--release-preparation) is on npm. Hosted CI passed. [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) used synthetic runs. Production evidence remains open. Mobile refinement is lower priority. [Session ledger](../runbook/00_index.md)
+Status: In progress. [Release 0.2.0](../engineering-records/019_runner-review.md#2026-12-14--release-preparation) is on npm. [Media previews](../engineering-records/019_runner-review.md#2026-12-14--media-previews) are implemented locally after that release. [Desktop consumer checks](../engineering-records/019_runner-review.md#2026-12-13--angular-consumer-checks) used synthetic runs. Production evidence remains open. Mobile refinement is lower priority. [Session ledger](../runbook/00_index.md)
 
 **Recommendation.** Fix the defects that can mislead a runner or block a new installation. Then make the existing Trip page demonstrate one run, including a failed wait and its evidence. Keep the other examples accessible for focused experiments.
 
@@ -127,6 +127,8 @@ Retain [the four demo areas](17_demo-consolidation-options.md) and existing URLs
 **Trial extended.** [Five parallel checks](../engineering-records/019_runner-review.md#2026-12-13--five-parallel-checks) cover nested navigation, repeated tools, separate tab groups, wide tables, early completion and small screens. A direction preference keeps outgoing lines visible in this example.
 
 **Implemented.** [Reusable activity previews](../engineering-records/019_runner-review.md#2026-12-13--reusable-activity-previews) accept host templates, optional reserved areas and independent attempt and node ids. The same component works in a sidebar without the canvas. Trip owns the sample camera, labels, evidence and execution.
+
+- [x] Add [media previews](../engineering-records/019_runner-review.md#2026-12-14--media-previews) for screenshots, animated GIFs and recorded video. Exercise grouping, enlargement, sidebar moves, reduced motion, retry and cleanup.
 
 **Implemented.** [Generated activity previews](../engineering-records/019_runner-review.md#2026-12-13--generated-activity-previews) jump to a reproducible busy point. The overlay checks rendered edge bounds and the breadcrumb. The demo reserves the projected actions menu.
 

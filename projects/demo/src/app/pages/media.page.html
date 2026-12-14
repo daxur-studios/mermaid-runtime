@@ -1,0 +1,29 @@
+<div class="page-copy">
+  <div>
+    <h1>Media previews</h1>
+    <p>Three parallel checks on a sample trip form. Enlarge a preview or move it to the sidebar.</p>
+  </div>
+  <div class="actions">
+    <button (click)="grouped.set(!grouped())" [disabled]="!items().length">
+      {{ grouped() ? 'Spread out' : 'Group previews' }}
+    </button>
+    <button class="primary" (click)="toggleChecks()">{{ items().length ? 'Finish checks' : 'Run again' }}</button>
+  </div>
+</div>
+<ng-template #evidence let-media>
+  <mr-media-preview [media]="media" />
+</ng-template>
+<div class="stage" #area>
+  <mr-graph-canvas #canvas [direction]="grouped() ? 'LR' : 'TD'" (directionChange)="grouped.set($event === 'LR')"
+    rootLabel="Trip checks" [nodes]="nodes()" [transitions]="edges"
+    [showMinimap]="false" (renderSettled)="frame(canvas, area)">
+    <mr-activity-previews #layer overlay [canvas]="canvas" [items]="items()" [content]="evidence"
+      [(dismissedIds)]="dismissed" />
+  </mr-graph-canvas>
+</div>
+@if (canvas.renderStatus().phase === 'stable' && layer.unplaced().length) {
+  <aside aria-label="Preview sidebar">
+    <h2>Step details</h2>
+    <mr-activity-previews [items]="layer.unplaced()" [content]="evidence" [(dismissedIds)]="dismissed" />
+  </aside>
+}

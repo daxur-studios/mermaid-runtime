@@ -12,6 +12,7 @@ import {
   TaskGraphComponent,         // drop-in viewer (canvas + inspector)
   GraphCanvasComponent,       // canvas only — compose your own chrome
   ActivityPreviewsComponent,  // floating evidence or an inline list
+  MediaPreviewComponent,      // screenshot, animated GIF or recorded video (0.3.0+)
   GraphInspectorComponent,    // inspector sidebar — project into canvas [detail] slot
   GraphCameraComponent,       // generic pan/zoom wrapper
   MinimapComponent,           // <mr-minimap> — relocatable corner minimap
@@ -292,6 +293,36 @@ Give each attempt a unique stable id. `nodeId` defaults to that id. Size options
 `image`, `list`, `table` and `compact` (default). The template receives `data` implicitly
 and exposes `let-item="item"` and `let-inline="inline"`. The host owns the subscription,
 replaces sanitised data on each update and removes finished attempts. Templates can remount.
+
+#### Media previews
+
+Import `MediaPreviewComponent` alongside `ActivityPreviewsComponent` from the package root.
+Use this template as `[content]="evidence"` on both the overlay and sidebar above.
+
+```typescript
+readonly items = signal<readonly MermaidRuntime.ActivityPreview<MermaidRuntime.PreviewMedia>[]>([
+  { id: 'run/1', nodeId: 'check', label: 'Video', size: 'image',
+    data: { kind: 'video', src: '/checks/route.webm', alt: 'Checking the route', autoplay: true } },
+]);
+```
+
+```html
+<ng-template #evidence let-media>
+  <mr-media-preview [media]="media" />
+</ng-template>
+```
+
+- For screenshots, replace `data` with a new `{ kind: 'screenshot', src, alt }` per frame.
+  Keep the attempt id stable. For a GIF use `{ kind: 'gif', src, alt }` for the full animation.
+- Use a separate, stable video object per attempt to preserve playback position and pause
+  across tabs, enlargement and sidebar moves. New attempts get fresh objects.
+  Native controls start muted. Optional `autoplay` and `loop` default to false.
+  An optional `poster` URL supplies a still. Reduced motion leaves GIFs and video waiting for Play.
+- Supply trusted URL strings and meaningful alt text. The host captures and redacts evidence.
+  Revoke object URLs you created only when the source is retired, including after retries.
+  Loading and retry UI are built in. Browser codec and autoplay policies apply.
+
+If the installed package lacks this export (including 0.2.0), keep a custom image or video template.
 
 ## Node context menu
 

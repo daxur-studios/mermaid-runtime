@@ -1,6 +1,6 @@
 {
   "name": "@daxur-studios/mermaid-runtime",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Interactive pan/zoom task-graph viewer for Angular, built on Mermaid: status colours, follow-execution camera, subgraph drill-down and an optional inspector.",
   "keywords": [
     "angular",

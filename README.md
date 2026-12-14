@@ -2,10 +2,10 @@
 
 An Angular library providing an interactive, pan/zoom task-graph viewer built on Mermaid. Ships a status-coloured flowchart with follow-execution camera, subgraph drill-down, an optional inspector sidebar, and a pluggable ref-loader seam.
 
-## Upgrade from 0.1.0 to 0.2.0
+## Upgrade to 0.3.0
 
 ```bash
-npm install @daxur-studios/mermaid-runtime@0.2.0
+npm install @daxur-studios/mermaid-runtime@0.3.0
 ```
 
 Required [peers](#installation) are unchanged. For an agent working in your app, point it to
@@ -15,6 +15,14 @@ or the [source skill](projects/mermaid-runtime/.agents/skills/mermaid-runtime/SK
 Run the install inside your Angular 20 app. If npm reports `ERESOLVE` mentioning
 `@angular/forms@21`, align `@angular/forms` and `@angular/platform-browser` with
 the app's `@angular/core` and `@angular/common` version before retrying.
+
+Coming from 0.2.0, existing templates keep working. To display screenshots, animated GIFs
+or recorded video in cards and sidebars, import [`MediaPreviewComponent`](#media-previews).
+Your runner supplies the media. No peer upgrades are required.
+
+### Upgrade from 0.1.0 to 0.2.0
+
+If you're upgrading directly from 0.1.0, also check these changes introduced in 0.2.0.
 
 1. **Check the camera.** Switch between a small and a large flow, then enter and leave a subgraph.
    The viewer now fits new layouts. Remove any repeated Fit workaround that overrides manual zoom.
@@ -236,6 +244,40 @@ readonly dismissed = signal<readonly string[]>([]);
 
 See [Trip](projects/demo/src/app/pages/work-e2e.page.html) for images, tables,
 simultaneous checks and a switch between floating and sidebar presentation.
+
+#### Media previews
+
+Import `MediaPreviewComponent` alongside `ActivityPreviewsComponent` from the package root.
+Use this template as `[content]="evidence"` on both the overlay and sidebar above.
+
+```typescript
+readonly items = signal<readonly MermaidRuntime.ActivityPreview<MermaidRuntime.PreviewMedia>[]>([
+  { id: 'run/1', nodeId: 'check', label: 'Video', size: 'image',
+    data: { kind: 'video', src: '/checks/route.webm', alt: 'Checking the route', autoplay: true } },
+]);
+```
+
+```html
+<ng-template #evidence let-media>
+  <mr-media-preview [media]="media" />
+</ng-template>
+```
+
+- For screenshots, replace `data` with a new `{ kind: 'screenshot', src, alt }` per frame.
+  Keep the attempt id stable. For a GIF use `{ kind: 'gif', src, alt }` for the full animation.
+- Use a separate, stable video object per attempt to preserve playback position and pause
+  across tabs, enlargement and sidebar moves. New attempts get fresh objects.
+  Native controls start muted. Optional `autoplay` and `loop` default to false.
+  An optional `poster` URL supplies a still. Reduced motion leaves GIFs and video waiting for Play.
+- Supply trusted URL strings and meaningful alt text. The host captures and redacts evidence.
+  Revoke object URLs you created only when the source is retired, including after retries.
+  Loading and retry UI are built in. Browser codec and autoplay policies apply.
+
+Available from 0.3.0. With 0.2.0, keep your own image or video template.
+Try **Workflow lab → Media previews** at `/workflows/media` for three offline samples.
+Use **Group previews** to switch tabs and **Finish checks** to remove all three cards.
+The [Trip example](projects/demo/src/app/pages/work-e2e.page.html) also passes live PNG frames
+to the same component. The video example plays a recording supplied by the host.
 
 ### Custom context menu
 
@@ -768,7 +810,10 @@ The workspace has separate library, demo and browser checks.
 - `npm run test:demo` runs demo unit tests.
 - `npm run check:consumer` after a build compiles both viewer types with the optional peer hidden.
 - `npm run test:e2e` starts the demo app and runs Playwright against the demo pages
-  and the deterministic `/testing/layout-regression` route.
+  and the deterministic `/testing/layout-regression` route. Three local workers
+  leave room for the live checks to launch a second browser. CI uses one worker.
+- `npm run test:e2e -- media-previews.spec.ts browser-preview.spec.ts` checks GIF
+  animation, video playback across tabs and sidebar moves, and live Playwright screenshots.
 - `npm run test:regression` runs both unit targets and Playwright.
 - `npm run test:e2e -- random-graph.spec.ts` runs fixed and fresh generated cases.
   Set `GRAPH_ROUNDS` to increase the five fresh large graphs in the loop.

@@ -1,11 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** Leave capacity for Trip to launch its own Chromium within the live preview deadline. */
+const LOCAL_WORKERS = 3;
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
   expect: { timeout: 5_000 },
   retries: process.env['CI'] ? 1 : 0,
-  workers: process.env['CI'] ? 1 : undefined,
+  workers: process.env['CI'] ? 1 : LOCAL_WORKERS,
   reporter: [
     ['list'],
     ['html', { open: 'never' }],

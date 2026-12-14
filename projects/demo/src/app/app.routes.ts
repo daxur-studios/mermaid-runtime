@@ -6,10 +6,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/demo-area.page').then(m => m.DemoAreaPage),
     data: { areaTitle: 'Workflow lab', tabs: [
       { path: '/workflows/trip', label: 'Trip E2E' },
+      { path: '/workflows/media', label: 'Media previews' },
       { path: '/workflows/scale', label: 'Scale lab' },
     ] },
     children: [
       { path: 'trip', loadComponent: () => import('./pages/work-e2e.page').then(m => m.WorkE2ePage) },
+      { path: 'media', loadComponent: () => import('./pages/media.page').then(m => m.MediaPage) },
       { path: 'scale', data: { stress: true }, loadComponent: () => import('./pages/work-e2e.page').then(m => m.WorkE2ePage) },
       { path: '', pathMatch: 'full', redirectTo: 'trip' },
     ],

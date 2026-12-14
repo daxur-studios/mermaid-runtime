@@ -187,7 +187,7 @@
       <div class="activity-bar"><strong>{{ browser.frame()?.action ?? 'Check legacy UI' }}</strong><small>{{ settings().headed ? 'Headed' : 'Headless' }} · {{ browser.age() }}s ago</small></div>
       <div class="live-screen">
         @if (browser.frame(); as frame) {
-          <img [src]="'data:image/png;base64,' + frame.png" [alt]="frame.action">
+          <mr-media-preview [media]="{ kind: 'screenshot', src: 'data:image/png;base64,' + frame.png, alt: frame.action }" />
         } @else { <span>Opening Chromium…</span> }
       </div>
     </section>

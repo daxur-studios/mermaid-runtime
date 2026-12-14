@@ -44,9 +44,13 @@ const adapter = snippet(skill, '## 5. Examples', 'ts');
 const exampleField = snippet(readme, '### Activity previews', 'typescript');
 const exampleTemplate = snippet(readme, '### Activity previews', 'html');
 strictEqual(snippet(skill, '#### Live evidence', 'html'), exampleTemplate, 'Skill and README preview examples differ');
+const mediaField = snippet(readme, '#### Media previews', 'typescript');
+const mediaTemplate = snippet(readme, '#### Media previews', 'html');
+strictEqual(snippet(skill, '#### Media previews', 'typescript'), mediaField, 'Skill and README media examples differ');
+strictEqual(snippet(skill, '#### Media previews', 'html'), mediaTemplate, 'Skill and README media templates differ');
 const example = `
   import { Component, signal } from '@angular/core';
-  import { ActivityPreviewsComponent, GraphCanvasComponent, TaskGraphComponent, type MermaidRuntime, type MermaidRuntimeConfig } from './dist/mermaid-runtime';
+  import { ActivityPreviewsComponent, GraphCanvasComponent, MediaPreviewComponent, TaskGraphComponent, type MermaidRuntime, type MermaidRuntimeConfig } from './dist/mermaid-runtime';
   @Component({
     imports: [GraphCanvasComponent, ActivityPreviewsComponent],
     template: ${JSON.stringify(exampleTemplate)},
@@ -54,6 +58,15 @@ const example = `
   export class PreviewHost {
     readonly nodes = signal<MermaidRuntime.Node[]>([{ id: 'check', title: 'Check', status: 'running' }]);
     ${exampleField}
+  }
+  @Component({
+    imports: [GraphCanvasComponent, ActivityPreviewsComponent, MediaPreviewComponent],
+    template: ${JSON.stringify(mediaTemplate + exampleTemplate.slice(exampleTemplate.indexOf('<mr-graph-canvas')))},
+  })
+  export class MediaHost {
+    readonly nodes = signal<MermaidRuntime.Node[]>([{ id: 'check', title: 'Check', status: 'running' }]);
+    readonly dismissed = signal<readonly string[]>([]);
+    ${mediaField}
   }
   const config: MermaidRuntimeConfig = { theme: 'dark', flowchart: { curve: 'basis' } };
   declare const viewer: TaskGraphComponent;

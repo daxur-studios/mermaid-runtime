@@ -14,7 +14,13 @@ Peer dependencies: `@angular/common`, `@angular/core` (`^20.3.0`), `@angular/cdk
 `@angular/material` (`^20.0.0`), `mermaid` (`^11.16.0`) and `rxjs` (`~7.8.0`). Both viewers
 use Mermaid directly. Neither requires `ngx-markdown`.
 
-## Upgrading to 0.2.0
+## Upgrading to 0.3.0
+
+Use [`MediaPreviewComponent`](https://github.com/daxur-studios/mermaid-runtime#media-previews)
+for screenshots, animated GIFs and recorded video in activity cards or sidebars.
+Existing templates and peer requirements are unchanged from 0.2.0.
+
+### Also upgrading from 0.1.0
 
 New layouts fit automatically. Use `[viewKey]="run.id"` to remember manual zoom per
 subgraph and `[followParallel]="true"` alongside execution follow for concurrent steps.
@@ -63,6 +69,9 @@ for the camera buttons.
 `ActivityPreviewsComponent` shows host-provided content beside active nodes or in
 a sidebar. Use the [floating and inline example](https://github.com/daxur-studios/mermaid-runtime#activity-previews)
 to keep unplaced steps visible when the graph is crowded.
+Import [`MediaPreviewComponent`](https://github.com/daxur-studios/mermaid-runtime#media-previews)
+for screenshots, animated GIFs or recorded video. Bind a `MermaidRuntime.PreviewMedia`
+object to `<mr-media-preview [media]="media" />` in the card's content template.
 
 ## Documentation
 

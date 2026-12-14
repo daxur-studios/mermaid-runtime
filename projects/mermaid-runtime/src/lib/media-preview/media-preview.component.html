@@ -1,0 +1,25 @@
+@let item = media();
+@if (state() === 'error') {
+  <span role="status">Preview unavailable · {{ item.alt }}</span>
+  @if (item.src.trim()) {
+    <button type="button" (click)="state.set('loading')">Retry</button>
+  }
+} @else if (hidden()) {
+  <button type="button" (click)="setHidden(false)">Play GIF</button>
+} @else {
+  @for (key of [source()]; track key.kind + ':' + key.src) {
+    @if (item.kind === 'video') {
+      <video [mrRecording]="item" [src]="item.src" [attr.aria-label]="item.alt" [attr.poster]="item.poster ?? null"
+        [muted]="true" [loop]="item.loop ?? false" playsinline controls preload="metadata"
+        (loadedmetadata)="state.set('ready')" (error)="state.set('error')"></video>
+    } @else {
+      <img [src]="item.src" [alt]="item.alt" (load)="state.set('ready')" (error)="state.set('error')">
+      @if (item.kind === 'gif') {
+        <button type="button" class="media-preview__hide" (click)="setHidden(true)">Hide GIF</button>
+      }
+    }
+  }
+  @if (state() === 'loading') {
+    <span role="status" class="media-preview__loading">Loading preview…</span>
+  }
+}

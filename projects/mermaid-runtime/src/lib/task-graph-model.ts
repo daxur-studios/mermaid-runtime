@@ -16,6 +16,25 @@
  * See `docs/draft/033_task-graph-library-extraction.md` for the extraction plan.
  */
 export namespace MermaidRuntime {
+  /** Host-supplied visual evidence. Keep one video object per attempt to resume on remount. */
+  export type PreviewMedia = {
+    /** Trusted browser URL, including host-owned blob URLs and image data URLs. */
+    src: string;
+    /** Describe the action or result for screen readers and failed requests. */
+    alt: string;
+  } & (
+    | { kind: 'screenshot' | 'gif' }
+    | {
+        kind: 'video';
+        /** Optional still to show before playback. */
+        poster?: string;
+        /** Request muted playback unless reduced motion is preferred. Defaults to false. */
+        autoplay?: boolean;
+        /** Repeat a short recording. Defaults to false. */
+        loop?: boolean;
+      }
+  );
+
   /** One active attempt and its host-owned content, independent of the graph model. */
   export interface ActivityPreview<T = unknown> {
     /** Stable and unique for the lifetime of this attempt, including across frame updates. */
