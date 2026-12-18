@@ -24,7 +24,7 @@ Shared rules for every coding agent working in this repo: **Claude Code**, **Cod
 | [`docs/agent-standards.md`](docs/agent-standards.md) | Everyone | Naming, JSDoc, constants, terminology |
 | [`docs/angular-standards.md`](docs/angular-standards.md) | Everyone | Angular and styling rules |
 
-After editing `AGENTS.md` or `.claude/agents/*.md`, run `npm run sync:agent-instructions` and commit the source and generated files together. CI runs `npm run check:agent-instructions` and fails when a copy is stale.
+After editing `AGENTS.md` or `.claude/agents/*.md`, run `npm run sync:agent-instructions`. Keep the source and generated files together in any permitted commit. CI runs `npm run check:agent-instructions` and fails when a copy is stale.
 
 ## Before you edit
 
@@ -82,7 +82,7 @@ Several agents and the human may share this working tree at the same time. Treat
 
 - **Forbidden:** `git stash` (any form), `git reset --hard`/`--merge`/`--keep`, `git checkout -- <path>`, `git checkout .`, `git restore` (any form), `git clean -f*`, `git rm` / recursive deletes of tracked files, `git push --force`/`--force-with-lease`, `git branch -D`/`-f`, `git rebase`, `git commit --amend` on shared branches, switching branches with a dirty tree.
 - **Allowed:** read-only commands (`status`, `diff`, `log`, `show`, `blame`); `git add <specific paths>` + `git commit` for files **you** edited (never `git add .` or `-A`); `git switch -c <new-branch>`; `git pull --ff-only` on a clean tree.
-- Commit or push only when the user asks.
+- Follow the owner's global `work-practices/commits-and-review.md` for local staging, commits, worktrees and merges. If unavailable, leave changes unstaged for review. Push only on request.
 - **If a dirty tree blocks you**, stop and ask the human. Don't tidy up.
 
 ## Local package archives
