@@ -38,3 +38,10 @@ Demo page `/system-overview` ([page](../../projects/demo/src/app/pages/system-ov
 ## Validation
 
 `npm run build` OK, `npm run demo:build` OK. Unit and e2e tests not run: no library code changed. Visual check by headless Playwright screenshots; no e2e spec added. Not committed.
+
+## 2026-12-19 · Consumer styling experiment (in progress)
+
+- **Proposed:** compare an atlas, an illustrated manuscript and an evolving material treatment on the same synthetic technology graph. Game meaning belongs to the demo fixture, not this library.
+- **Code-verified:** existing shape, icon, chip, status, selection and far-label inputs can be composed by a consumer without changing defaults. The demo compiles; a queued headless run rendered three graphs and a denser fixture.
+- **Open:** the captured fitted graph hides names behind era chips and the styles need more differentiation. A subsequent far-label change has not been visually verified. Camera continuity, status readability, mobile, trace interaction and narration remain unverified. The comparison is not ready for visual acceptance.
+- **Local evidence:** `artifacts/tech-tree/` contains the uncommitted browser script and screenshots. Run the script through the machine test queue with the isolated host running to regenerate them.
