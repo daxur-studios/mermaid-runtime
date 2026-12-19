@@ -1,50 +1,144 @@
-import { ChangeDetectionStrategy, Component, computed, signal, ViewEncapsulation } from '@angular/core';
-import { GraphCanvasComponent, MermaidRuntime } from '@daxur-studios/mermaid-runtime';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { GraphCameraComponent, GraphCameraState, GraphCanvasComponent } from '@daxur-studios/mermaid-runtime';
+import { Direction, placePieces, Point, routes } from './flowchart-scene';
+import { EXTRA, EXTRA_LINKS, LINKS, TECHS } from './tech-tree.fixture';
 
-type Look = 'atlas' | 'manuscript' | 'epochs';
-type Tech = { id: string; title: string; era: string; status: string; detail: string; icon: string };
-const TECHS: Tech[] = [
-  { id: 'gather', title: 'Gathering', era: 'Stone', status: 'complete', detail: 'A starting knowledge of local food.', icon: '✦' },
-  { id: 'farming', title: 'Farming', era: 'Bronze', status: 'complete', detail: 'Cultivate grain and support settlements.', icon: '♧' },
-  { id: 'irrigation', title: 'Irrigation', era: 'Bronze', status: 'running', detail: 'More grain for export and trade; less protection against winter losses.', icon: '≈' },
-  { id: 'preservation', title: 'Preservation', era: 'Bronze', status: 'undone', detail: 'Store more food for winter; less surplus available for trade.', icon: '◈' },
-  { id: 'markets', title: 'Markets', era: 'Print', status: 'undone', detail: 'Both food paths can support an exchange network.', icon: '⚖' },
-  { id: 'power', title: 'Electric power', era: 'Industrial', status: 'undone', detail: 'A shared energy foundation for industry and computing.', icon: 'ϟ' },
-  { id: 'chips', title: 'Microchips', era: 'Electronic', status: 'undone', detail: 'Compact circuits enable modern computing.', icon: '▦' },
-  { id: 'compute', title: 'Computing', era: 'Electronic', status: 'undone', detail: 'Programmable machines process information.', icon: '⌘' },
-  { id: 'ai', title: 'Artificial intelligence', era: 'Future', status: 'undone', detail: 'Machine intelligence increases demand for energy and computing.', icon: '✳' },
-  { id: 'robotics', title: 'Robotics', era: 'Future', status: 'undone', detail: 'Automation changes the balance of labour and energy.', icon: '⚙' },
-  { id: 'orbit', title: 'Orbital data centres', era: 'Speculative', status: 'undone', detail: 'A speculative endpoint: launch capacity and heat management are unresolved constraints.', icon: '☼' },
-];
-const LINKS: MermaidRuntime.Transition[] = [
-  ['gather','farming'], ['farming','irrigation'], ['farming','preservation'], ['irrigation','markets'], ['preservation','markets'],
-  ['markets','power'], ['power','chips'], ['chips','compute'], ['compute','ai'], ['ai','robotics'], ['ai','orbit'],
-].map(([from,to]) => ({from,to}));
-const EXTRA: Tech[] = Array.from({ length: 18 }, (_, i) => ({ id: `extra${i}`, title: `Study ${i + 1}`, era: 'Example', status: 'undone', detail: 'Synthetic scaling example, not a proposed technology.', icon: '◇' }));
-const EXTRA_LINKS: MermaidRuntime.Transition[] = EXTRA.map((n, i) => ({ from: i < 3 ? 'markets' : EXTRA[i - 3].id, to: n.id }));
-/** Compare presentation independently from the fixture and runtime graph. */
+const STYLES = [
+  { id: 'atlas', name: 'Atlas', number: 'I' },
+  { id: 'manuscript', name: 'Manuscript', number: 'II' },
+  { id: 'epochs', name: 'Eras', number: 'III' },
+] as const;
+type Style = typeof STYLES[number]['id'] | 'compare';
+/** Leave room for labels, a status badge and connectors between pieces. */
+const PITCH = { x: 276, y: 114 };
+/** Frame several ranks without sacrificing the text at a narrow window size. */
+const RANKS_IN_VIEW = 5;
+const MIN_READING_SCALE = .74;
+const MAX_READING_SCALE = 1.22;
+const IMMEDIATE = { animate: false };
+
+/** One Mermaid layout feeds interchangeable artwork and synchronised cameras. */
 @Component({
-  imports: [GraphCanvasComponent], changeDetection: ChangeDetectionStrategy.OnPush,
-  encapsulation: ViewEncapsulation.None,
-  templateUrl: './tech-tree.page.html', styleUrl: './tech-tree.page.scss',
+  imports: [GraphCanvasComponent, GraphCameraComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './tech-tree.page.html',
+  styleUrl: './tech-tree.page.scss',
 })
 export class TechTreePage {
-  protected readonly looks: { id: Look; name: string; caption: string }[] = [
-    { id: 'atlas', name: 'Simple atlas', caption: 'Clear cartography' },
-    { id: 'manuscript', name: 'Illustrated manuscript', caption: 'Ink, paper and medallions' },
-    { id: 'epochs', name: 'Evolving materials', caption: 'Stone to future circuits' },
-  ];
-  protected readonly look = signal<Look>('atlas');
+  protected readonly styles = STYLES;
+  protected readonly contours = Array.from({ length: 15 }, (_, i) => i);
+
+  protected reveal(id: string, event: FocusEvent): void {
+    if ((event.target as HTMLElement).matches(':focus-visible')) this.jump(id);
+  }
+  protected readonly look = signal<Style>('compare');
+  protected readonly rows = computed(() => STYLES.filter(s => this.look() === 'compare' || this.look() === s.id));
+  protected readonly showDetails = signal(false);
   protected readonly selected = signal('irrigation');
+  protected readonly research = signal('irrigation');
   protected readonly dense = signal(false);
-  protected readonly compare = signal(false);
+  protected readonly direction = signal<Direction>('LR');
   protected readonly all = computed(() => this.dense() ? [...TECHS, ...EXTRA] : TECHS);
-  protected readonly nodes = computed<MermaidRuntime.Node[]>(() => this.all().map(t => ({ id: t.id, title: t.title, status: t.status, detail: t.detail })));
   protected readonly links = computed(() => this.dense() ? [...LINKS, ...EXTRA_LINKS] : LINKS);
-  protected readonly decorations = computed<Record<string, MermaidRuntime.NodeDecoration>>(() => Object.fromEntries(this.all().map(t => [t.id, { shape: t.era === 'Stone' || t.era === 'Bronze' ? 'hexagon' : t.era === 'Future' || t.era === 'Speculative' ? 'parallelogram' : 'rounded', chip: t.era, icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 7v18M7 16h18M10 10l12 12M22 10L10 22" stroke="currentColor" stroke-width="1.5"/></svg>` }])));
-  protected readonly farLabel = (node: MermaidRuntime.Node): string => node.title;
   protected readonly tech = computed(() => this.all().find(t => t.id === this.selected()) ?? TECHS[2]);
-  protected readonly prerequisites = computed(() => this.links().filter(e => e.to === this.selected()).map(e => this.name(e.from)));
-  protected readonly unlocks = computed(() => this.links().filter(e => e.from === this.selected()).map(e => this.name(e.to)));
-  protected name(id: string): string { return this.all().find(t => t.id === id)?.title ?? id; }
+  protected readonly prerequisites = computed(() => this.links().filter(e => e.to === this.selected()).map(e => e.from));
+  protected readonly unlocks = computed(() => this.links().filter(e => e.from === this.selected()).map(e => e.to));
+  protected readonly chapters = [
+    { id: 'irrigation', name: 'Agriculture' }, { id: 'power', name: 'Industry' }, { id: 'ai', name: 'Intelligence' },
+  ];
+  protected readonly stateNames: Record<string, string> = {
+    complete: 'Known', running: 'Researching', available: 'Available', undone: 'Locked',
+  };
+  protected readonly positions = signal(new Map<string, Point>());
+  protected readonly paths = computed(() => routes(this.positions(), this.links(), this.direction()));
+  protected readonly pieces = computed(() => this.all().flatMap(t => {
+    const p = this.positions().get(t.id);
+    return p ? [{ ...p, ...t, state: this.research() === t.id ? 'running' : t.status }] : [];
+  }));
+  protected readonly width = computed(() => Math.max(0, ...this.pieces().map(p => p.x)) + PITCH.x / 2);
+  protected readonly height = computed(() => Math.max(0, ...this.pieces().map(p => p.y)) + PITCH.y / 2);
+  protected readonly cameras = viewChildren(GraphCameraComponent);
+  private readonly first = viewChild.required<ElementRef<HTMLElement>>('pane');
+  private readonly destroyRef = inject(DestroyRef);
+  private leader = 0;
+  private size = { width: 0, height: 0 };
+  private fit = false;
+
+  ngAfterViewInit(): void {
+    const observer = new ResizeObserver(([entry]) => {
+      const old = this.size;
+      this.size = entry.contentRect;
+      if (!this.positions().size) return;
+      if (!old.width) return this.focus();
+      if (this.fit) return this.overview();
+      const state = this.cameras()[0].cameraState();
+      this.move({ ...state, x: state.x + (this.size.width - old.width) / 2, y: state.y + (this.size.height - old.height) / 2 });
+    });
+    observer.observe(this.first().nativeElement);
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  protected switchStyle(style: Style): void {
+    this.leader = 0;
+    this.look.set(style);
+  }
+
+  protected layout(canvas: GraphCanvasComponent): void {
+    this.positions.set(placePieces(canvas.minimapNodes(), this.direction(), PITCH));
+    this.focus();
+  }
+
+  protected name(id: string): string {
+    return this.all().find(t => t.id === id)?.title ?? id;
+  }
+
+  protected toggleDensity(): void {
+    if (this.selected().startsWith('extra')) this.selected.set('markets');
+    this.dense.update(active => !active);
+  }
+
+  protected jump(id: string): void {
+    this.selected.set(id);
+    this.focus();
+  }
+
+  protected focus(): void {
+    const p = this.positions().get(this.selected());
+    if (!p || !this.size.width) return;
+    const { width, height } = this.size;
+    const across = this.direction() === 'LR';
+    const scale = Math.min(MAX_READING_SCALE, Math.max(MIN_READING_SCALE, width / (RANKS_IN_VIEW * PITCH.x)), height / ((across ? 2 : 3) * PITCH.y));
+    const fork = ['irrigation', 'preservation', 'robotics', 'orbit'].includes(this.selected());
+    const y = across && fork && !this.dense() ? this.height() / 2 : p.y;
+    const x = !across && fork && !this.dense() && width > 550 ? this.width() / 2 : p.x;
+    this.fit = false;
+    this.move({ scale, x: this.offset(width, this.width(), x, scale), y: this.offset(height, this.height(), y, scale) });
+  }
+
+  private offset(view: number, extent: number, centre: number, scale: number): number {
+    if (extent * scale <= view) return (view - extent * scale) / 2;
+    return Math.max(view - extent * scale, Math.min(0, view / 2 - centre * scale));
+  }
+
+  protected overview(): void {
+    this.fit = true;
+    const { width, height } = this.size;
+    const scale = Math.min(width / this.width(), height / this.height());
+    this.move({ scale, x: (width - this.width() * scale) / 2, y: (height - this.height() * scale) / 2 });
+  }
+
+  protected interact(index: number): void {
+    this.leader = index;
+    this.fit = false;
+  }
+
+  protected sync(index: number, state: GraphCameraState): void {
+    if (index === this.leader && this.positions().size) this.move(state, index);
+  }
+
+  private move(state: GraphCameraState, except = -1): void {
+    this.cameras().forEach((camera, index) => {
+      if (index !== except) camera.setCameraState(state, IMMEDIATE);
+    });
+  }
 }

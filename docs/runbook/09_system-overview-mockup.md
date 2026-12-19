@@ -45,3 +45,23 @@ Demo page `/system-overview` ([page](../../projects/demo/src/app/pages/system-ov
 - **Code-verified:** existing shape, icon, chip, status, selection and far-label inputs can be composed by a consumer without changing defaults. The demo compiles; a queued headless run rendered three graphs and a denser fixture.
 - **Open:** the captured fitted graph hides names behind era chips and the styles need more differentiation. A subsequent far-label change has not been visually verified. Camera continuity, status readability, mobile, trace interaction and narration remain unverified. The comparison is not ready for visual acceptance.
 - **Local evidence:** `artifacts/tech-tree/` contains the uncommitted browser script and screenshots. Run the script through the machine test queue with the isolated host running to regenerate them.
+
+## 2026-12-19 · Illustrated technology views
+
+**User-reported.** Fitting a long graph into each narrow column made the first comparison illegible. Standard node borders and direction abbreviations felt like development tools.
+
+**Code-verified.** The demo at `/tech-tree` measures one offscreen graph with GraphCanvas. After renderSettled, the demo uses minimapNodes to space fixed-size buttons by rank and lane. Each visible row uses GraphCamera, custom SVG connections and host controls. The direction icon shows the target orientation. The graph data, choices and artwork stay in the demo. No package or library defaults changed.
+
+| Proposed direction | How | Cost and tradeoff |
+| --- | --- | --- |
+| Atlas | Map contours and restrained circular symbols | Easiest to scan, little sense of changing eras |
+| Manuscript | Illustrated seals on parchment with dotted trails | More artwork per subject and less width for titles |
+| Eras | Change plates, type and finishes by era | More styles to maintain, strongest sense of progression |
+
+**Proposed.** Prefer Eras with the same status symbols throughout. For reuse, test an opt-in scene template with a fixed node footprint and measured node centres and edge routes. This would remove the extra measuring canvas and the demo's simplified routing. Keep the existing host control placement. Verify that a second consumer can draw different content, that cross-rank edges avoid nodes, and that changing status leaves layout and focus intact before exposing an API.
+
+**Code-verified.** Production demo build passed with existing style budget and dependency warnings. All 105 browser tests passed on the isolated host, including wheel synchronisation, camera retention, a fork and join, 29 nodes, direction, fit and phone inspection. Compare uses the same horizontal slice in three rows. At 1540 × 944 the opening view shows five columns at 0.893 scale, compared with 0.496 for the whole 11-node tree. Below 0.35 scale the overview prioritises status symbols.
+
+**Local evidence.** Rehearsed and rendered a 39.8 s narrated walkthrough. Reproduce with the installed Stop Motion UI CLI using `run demos/tech-tree.demo.mjs --fps 10 --out artifacts/videos/tech-tree --json` and a working local speech command. Set `DEMO_BASE_URL` to reuse a running host. This machine used a local speech adapter after the older helper produced no WAV. The 30 fps export exceeded temporary frame storage. The retained scenario rendered at 10 fps.
+
+**Open.** Visual review, physical phone use and routing beyond this layered fixture. The example does not implement a game economy or general-purpose layout engine.

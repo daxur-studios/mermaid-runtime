@@ -1,9 +1,183 @@
-<section class="tech-lab">
-  <header class="tech-heading"><div><span class="eyebrow">CIVGPT / DESIGN LAB · SAMPLE ONLY</span><h1>A map of human possibility</h1><p>One small technology graph, three visual languages. Select a technology to explore its connections.</p></div><div class="legend"><span><i class="done"></i> Known</span><span><i class="active"></i> Researching</span><span><i class="locked"></i> Future</span></div></header>
-  <div class="tech-toolbar"><div class="look-tabs" aria-label="Visual style">@for (item of looks; track item.id) { <button [class.chosen]="look() === item.id && !compare()" (click)="look.set(item.id); compare.set(false)">{{ item.name }}</button> }<button [class.chosen]="compare()" (click)="compare.set(true)">Compare all</button></div><button class="density" (click)="dense.set(!dense())">{{ dense() ? 'Sample graph' : 'Denser graph' }}</button></div>
-  <div class="tech-body"><div class="graph-views" [class.comparison]="compare()">
-    <section class="graph-card main-graph" [class.visible]="!compare()" [attr.data-look]="look()"><div class="card-title"><b>{{ look() === 'atlas' ? 'Simple atlas' : look() === 'manuscript' ? 'Illustrated manuscript' : 'Evolving materials' }}</b><span>Drag to pan · scroll to zoom</span></div><mr-graph-canvas [nodes]="nodes()" [transitions]="links()" [decorations]="decorations()" [farLabel]="farLabel" [selectedNodeId]="selected()" (nodeSelected)="selected.set($event)" direction="LR" [showMinimap]="false" backgroundEffect="grid" /></section>
-    @if (compare()) { @for (item of looks; track item.id) { <section class="graph-card visible" [attr.data-look]="item.id"><div class="card-title"><b>{{ item.name }}</b><span>{{ item.caption }}</span></div><mr-graph-canvas [nodes]="nodes()" [transitions]="links()" [decorations]="decorations()" [farLabel]="farLabel" [selectedNodeId]="selected()" (nodeSelected)="selected.set($event)" direction="LR" [showMinimap]="false" backgroundEffect="grid" /></section> } }
+<!-- Shared hand-drawn emblems, used at both token and inspection scale. -->
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="gather" viewBox="0 0 48 48">
+      <path d="M10 29Q21 9 39 7Q39 28 20 31ZM12 39Q21 25 33 15M27 22L28 15M21 28L32 24"/>
+      <circle cx="31" cy="35" r="5"/><circle cx="39" cy="29" r="4"/><circle cx="21" cy="38" r="4"/>
+    </symbol>
+    <symbol id="farming" viewBox="0 0 48 48">
+      <path d="M24 44V16M24 18Q15 11 24 3Q33 11 24 18ZM24 25Q11 25 10 13Q23 14 24 25ZM24 25Q37 25 38 13Q25 14 24 25ZM24 37Q11 37 10 25Q23 26 24 37ZM24 37Q37 37 38 25Q25 26 24 37Z"/>
+    </symbol>
+    <symbol id="irrigation" viewBox="0 0 48 48">
+      <path d="M24 3C21 10 14 16 14 21a10 10 0 0 0 20 0C34 16 27 10 24 3ZM19 21q0 4 4 5M4 31q5-3 10 1t10 2 10-2 10-1M4 38q5-3 10 1t10 2 10-2 10-1"/>
+    </symbol>
+    <symbol id="preservation" viewBox="0 0 48 48">
+      <path d="M16 6H32V10H16ZM19 10Q19 14 14 18Q6 26 19 42H29Q42 26 34 18Q29 14 29 10M14 18Q1 12 11 27M34 18Q47 12 37 27M12 21H36M13 31H35M15 23L20 29L24 23L28 29L33 23"/>
+    </symbol>
+    <symbol id="markets" viewBox="0 0 48 48">
+      <path d="M24 5V40M14 41H34M4 15L24 10L44 15M10 14L3 29H17ZM38 14L31 29H45ZM3 29Q10 40 17 29M31 29Q38 40 45 29"/><circle cx="24" cy="10" r="3"/>
+    </symbol>
+    <symbol id="power" viewBox="0 0 48 48">
+      <path d="M29 3L10 27H22L18 45L39 19H26ZM16 8L10 13M32 41L39 34"/>
+    </symbol>
+    <symbol id="chips" viewBox="0 0 48 48">
+      <path d="M10 10H38V38H10ZM17 17H31V31H17ZM16 4V10M24 4V10M32 4V10M16 38V44M24 38V44M32 38V44M4 16H10M4 24H10M4 32H10M38 16H44M38 24H44M38 32H44"/>
+    </symbol>
+    <symbol id="compute" viewBox="0 0 48 48">
+      <path d="M5 7H43V34H5ZM24 34V41M14 41H34M12 15L18 21L12 27M23 27H34"/>
+    </symbol>
+    <symbol id="ai" viewBox="0 0 48 48">
+      <path d="M24 4L42 15V34L24 44L6 34V15ZM24 4V24L6 34M24 24L42 34M6 15L24 44L42 15Z"/><circle cx="24" cy="24" r="5"/>
+    </symbol>
+    <symbol id="robotics" viewBox="0 0 48 48">
+      <path d="M6 41H32L27 34H11ZM14 34L8 19L17 16L22 34M16 12L32 6L35 13L19 20M34 13L38 21M35 19L31 28L36 33M39 18L45 25L43 31"/><circle cx="13" cy="16" r="6"/>
+    </symbol>
+    <symbol id="orbit" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="14"/><ellipse cx="24" cy="24" rx="24" ry="7" transform="rotate(-38 24 24)"/><path d="M6 6H14M10 2V10M36 40H44M40 36V44"/>
+    </symbol>
+    <symbol id="complete" viewBox="0 0 20 20"><path d="M4 10l4 4 8-9"/></symbol>
+    <symbol id="available" viewBox="0 0 20 20"><path d="M10 3L17 10L10 17L3 10Z"/></symbol>
+    <symbol id="running" viewBox="0 0 20 20"><path d="M5 3H15L5 17H15ZM6 3V6M14 3V6"/></symbol>
+    <symbol id="undone" viewBox="0 0 20 20"><path d="M5 9H15V16H5ZM7 9V6a3 3 0 0 1 6 0V9"/></symbol>
+    <symbol id="rose" viewBox="0 0 80 80">
+      <circle cx="40" cy="40" r="27"/><circle cx="40" cy="40" r="22" stroke-dasharray="1 3"/>
+      <path d="M40 1L46 34L79 40L46 46L40 79L34 46L1 40L34 34ZM40 1V79M1 40H79M19 19L33 26M61 19L47 26M19 61L33 54M61 61L47 54"/>
+    </symbol>
+    <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#fff2ac"/><stop offset=".38" stop-color="#c08632"/><stop offset=".64" stop-color="#ffd989"/><stop offset="1" stop-color="#76421d"/></linearGradient>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="#523017" opacity=".2"/></pattern>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".53" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+</svg>
 
-  </div><aside class="tech-inspector"><span class="eyebrow">SELECTED TECHNOLOGY</span><div class="medallion">{{ tech().icon }}</div><p class="era">{{ tech().era }} era</p><h2>{{ tech().title }}</h2><p>{{ tech().detail }}</p><div class="info"><b>Requires</b><span>{{ prerequisites().join(', ') || 'Starting knowledge' }}</span></div><div class="info"><b>Unlocks</b><span>{{ unlocks().join(', ') || 'End of this sample' }}</span></div><div class="note">Illustrative choices only. The full technology tree and game rules have not been decided.</div></aside></div>
-</section>
+<!-- One real canvas measures the graph for all interchangeable views. -->
+<mr-graph-canvas #source class="layout-source" inert aria-hidden="true"
+  [nodes]="all()" [transitions]="links()" [direction]="direction()" [showMinimap]="false"
+  cameraControlsPlacement="host" (renderSettled)="layout(source)" />
+
+<header>
+  <div class="brand"><svg><use href="#rose"/></svg><h1>Technology</h1></div>
+  <nav aria-label="Appearance">
+    <button [attr.aria-pressed]="look() === 'compare'" (click)="switchStyle('compare')">Compare</button>
+    @for (style of styles; track style.id) {
+      <button [attr.aria-pressed]="look() === style.id" (click)="switchStyle(style.id)">{{ style.name }}</button>
+    }
+  </nav>
+  <button class="dense" title="Toggle dense sample" [attr.aria-pressed]="dense()" (click)="toggleDensity()">
+    <svg viewBox="0 0 24 24"><path d="M2 5H8V11H2ZM16 3H22V9H16ZM16 15H22V21H16ZM8 8H12V18H16M12 6H16M12 6V8"/></svg>
+    {{ dense() ? '29 techs' : '11 techs' }}
+  </button>
+</header>
+<main [class.show-details]="showDetails()">
+  <div class="map">
+    <div class="tools">
+      <nav aria-label="Jump to chapter">
+        @for (chapter of chapters; track chapter.id) {
+          <button [attr.aria-label]="chapter.name" (click)="jump(chapter.id)" [class.here]="selected() === chapter.id">{{ chapter.name }}</button>
+        }
+      </nav>
+      <div class="camera">
+        <button title="Zoom out" aria-label="Zoom out" (click)="cameras()[0].zoomOut()"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+        <button title="Zoom in" aria-label="Zoom in" (click)="cameras()[0].zoomIn()"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
+        <button title="Fit whole tree" aria-label="Fit whole tree" (click)="overview()"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15M8 12H16"/></svg></button>
+        <button title="Return to selection" aria-label="Return to selection" (click)="focus()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2V8M12 16V22M2 12H8M16 12H22"/></svg></button>
+        @let label = direction() === 'LR' ? 'Arrange top to bottom' : 'Arrange left to right';
+        <button [title]="label" [attr.aria-label]="label" (click)="direction.set(direction() === 'LR' ? 'TD' : 'LR')">
+          <svg viewBox="0 0 24 24" [class.turn]="direction() === 'LR'"><path d="M3 7H20L16 3M20 7L16 11M3 17H20L16 13M20 17L16 21"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <section class="strips" [class.compare]="look() === 'compare'">
+      @for (style of rows(); track $index; let i = $index) {
+        <article #pane [class]="style.id" [attr.aria-label]="style.name">
+          <svg class="terrain" preserveAspectRatio="none" viewBox="0 0 1400 260" aria-hidden="true">
+            @if (style.id === 'atlas') {
+              @for (line of contours; track line) {
+                <path [attr.transform]="'translate(' + (-line * 8) + ' ' + line * 7 + ')'" d="M-30 15Q70 2 180 45T380 5Q460 -32 585 -13T755 -95M780 315Q850 240 932 250C1180 290 1000 105 1250 120S1360 -4 1610 0"/>
+              }
+            } @else if (style.id === 'manuscript') {
+              <path class="mountains" d="M0 245L110 151L136 169L205 110L330 224L387 202L490 254L757 245L971 210L1031 166L1090 188L1210 72L1311 167L1360 127L1400 161V260H0Z"/>
+              @for (line of contours; track line) {
+                <path [attr.transform]="'translate(0 ' + line * 5 + ')'" d="M-10 218L109 150L60 220M135 170L205 110L163 218M1040 230L1210 72L1130 230M1210 72L1300 207M1280 201L1360 127L1320 210"/>
+              }
+              <rect width="100%" height="100%" filter="url(#grain)" opacity=".29"/>
+            } @else {
+              <path d="M0 80L80 0M0 120L120 0M0 160L160 0M1030 260L1150 140H1370L1400 110M1090 260L1190 160H1400"/>
+            }
+          </svg>
+          <span class="row-name">{{ style.number }} &nbsp; {{ style.name }}</span>
+          <mr-graph-camera #lens controlsPlacement="host" (userInteract)="interact(i)" (cameraChange)="sync(i, $event)">
+            <div class="world" [style.width.px]="width()" [style.height.px]="height()"
+              [class.far]="lens.cameraState().scale < .68" [class.distant]="lens.cameraState().scale < .35">
+              <svg class="roads" [attr.width]="width()" [attr.height]="height()" aria-hidden="true">
+                @for (edge of paths(); track edge.from + ':' + edge.to) {
+                  @let path = style.id === 'epochs' ? edge.elbow : edge.smooth;
+                  <g [class.traced]="edge.from === selected() || edge.to === selected()">
+                    <path class="under" [attr.d]="path"/><path [attr.d]="path"/>
+                    <path class="bead" [attr.transform]="'translate(' + edge.x + ' ' + edge.y + ')'" d="M0 -5L5 0L0 5L-5 0Z"/>
+                  </g>
+                }
+              </svg>
+              @for (p of pieces(); track p.id) {
+                <button class="piece" [attr.data-id]="p.id" [attr.data-era]="p.era" [attr.data-state]="p.state"
+                  [style.left.px]="p.x" [style.top.px]="p.y" [attr.aria-pressed]="selected() === p.id"
+                  [attr.aria-label]="p.title + ', ' + stateNames[p.state]" (click)="selected.set(p.id)"
+                  (focus)="reveal(p.id, $event)">
+                  <span class="face"></span>
+                  @if (style.id === 'manuscript') {
+                    <svg class="scroll" viewBox="0 0 236 94" aria-hidden="true">
+                      <path fill="#89502f" d="M38 21H229L221 47L229 73H38Z"/>
+                      <path fill="#f8e8bb" stroke="#683c24" d="M38 20Q75 12 137 18T219 16Q208 47 219 76Q196 83 137 76T38 76Z"/>
+                      <path stroke="#a36b37" d="M70 23Q94 20 137 23T212 22M70 70Q100 66 137 71T212 71"/>
+                      <path fill="url(#leaf)" stroke="#603818" d="M46 1L54 9L70 6L75 20L88 27L85 41L94 50L83 59L82 73L66 77L57 89L45 85L31 91L24 79L9 74L10 60L1 49L9 37L8 24L23 18L30 6Z"/>
+                      <circle cx="46" cy="47" r="36" fill="var(--enamel)" stroke="#593c1d" stroke-width="2"/>
+                      <circle cx="46" cy="47" r="32" stroke="#f6d381" stroke-dasharray="2 3" stroke-width="2"/>
+                      <circle cx="46" cy="47" r="28" fill="url(#hatch)" stroke="#f6d381"/>
+                    </svg>
+                  }
+                  <span class="emblem"><svg><use [attr.href]="p.id.startsWith('extra') ? '#chips' : '#' + p.id"/></svg></span>
+                  <span class="copy"><small>{{ p.era }}</small><strong>{{ p.title }}</strong></span>
+                  <span class="mark" [attr.data-state]="p.state"><svg><use [attr.href]="'#' + p.state"/></svg></span>
+                </button>
+              }
+            </div>
+          </mr-graph-camera>
+        </article>
+      }
+    </section>
+  </div>
+  <button class="drawer" (click)="showDetails.set(!showDetails())" [attr.aria-expanded]="showDetails()">
+    {{ tech().title }} · {{ showDetails() ? 'Back to tree ↑' : 'View details ↓' }}
+  </button>
+  <aside [class.open]="showDetails()">
+    <div class="inspect">
+      <svg class="seal"><use href="#rose"/></svg>
+      <svg class="hero"><use [attr.href]="selected().startsWith('extra') ? '#chips' : '#' + selected()"/></svg>
+      <small>{{ tech().era }} era</small>
+      <h2>{{ tech().title }}</h2>
+      <p>{{ tech().detail }}</p>
+    </div>
+    @if (tech().era === 'Bronze' || selected() === 'markets') {
+      <div class="choice">
+        <small>Research priority</small>
+        @for (id of ['irrigation', 'preservation']; track id) {
+          <button [attr.aria-pressed]="research() === id" (click)="research.set(id); jump(id)">
+            <svg><use [attr.href]="'#' + id"/></svg>
+            <span>{{ name(id) }}<em>{{ id === 'irrigation' ? 'More grain to trade' : 'Larger winter stores' }}</em></span>
+          </button>
+        }
+      </div>
+    }
+    <div class="related">
+      <small>{{ selected() === 'markets' ? 'Requires either' : 'Requires' }}</small>
+      @for (id of prerequisites(); track id) { <button (click)="jump(id)">← &nbsp; {{ name(id) }}</button> } @empty { Starting knowledge }
+      <small>Unlocks</small>
+      @for (id of unlocks(); track id) { <button (click)="jump(id)">{{ name(id) }} &nbsp; →</button> } @empty { End of sample }
+    </div>
+    <div class="legend">
+      @for (state of ['complete', 'running', 'available', 'undone']; track state) {
+        <span><b class="mark" [attr.data-state]="state"><svg><use [attr.href]="'#' + state"/></svg></b>{{ stateNames[state] }}</span>
+      }
+    </div>
+  </aside>
+</main>
