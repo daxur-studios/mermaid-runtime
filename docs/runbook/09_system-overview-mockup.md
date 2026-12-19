@@ -65,3 +65,13 @@ Demo page `/system-overview` ([page](../../projects/demo/src/app/pages/system-ov
 **Local evidence.** Rehearsed and rendered a 39.8 s narrated walkthrough. Reproduce with the installed Stop Motion UI CLI using `run demos/tech-tree.demo.mjs --fps 10 --out artifacts/videos/tech-tree --json` and a working local speech command. Set `DEMO_BASE_URL` to reuse a running host. This machine used a local speech adapter after the older helper produced no WAV. The 30 fps export exceeded temporary frame storage. The retained scenario rendered at 10 fps.
 
 **Open.** Visual review, physical phone use and routing beyond this layered fixture. The example does not implement a game economy or general-purpose layout engine.
+
+## 2026-12-19 · Theme selection and seals
+
+**User-reported.** Keep all three themes if the upkeep stays small. Prefer Eras, then Atlas, then Manuscript. Vary the seal border by era and give the label more room.
+
+**Code-verified.** The demo starts in Eras and remembers the last single theme in browser storage when available. Compare is temporary. All views use one fixture, selection, research choice and layout. Seven enamel colours and radial patterns distinguish Manuscript eras, independently of the status badge. New eras need a pattern and a colour. The 11 labels have a 7 px gap at unit scale. The connection SVG remains 2484 × 228 in the horizontal sample. No library API or package changed.
+
+**Code-verified.** Production demo built with existing budget and dependency warnings. All 106 Chromium checks passed, including theme recall after Compare, distinct seal patterns, spacing, linked cameras, dense layout and phone-sized navigation. Local evidence only, regenerate with the Stop Motion UI command above for the updated six-scene, 34.4 s narrated walkthrough. The recipe now focuses on theme selection.
+
+**Open.** Review the revised artwork. Physical devices and arbitrary graph layouts remain outside this sample.

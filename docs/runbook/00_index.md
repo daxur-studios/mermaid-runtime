@@ -99,5 +99,6 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-14 | Published [0.3.0](https://www.npmjs.com/package/@daxur-studios/mermaid-runtime/v/0.3.0) | [ER 019](../engineering-records/019_runner-review.md#2026-12-14--media-previews) · 319 hosted tests passed and npm integrity matched | [Plan 019](../plans/019_runner-review.md#parallel-previews) · verify previews in a production run |
 | 2026-12-19 | Compared a synthetic technology graph with existing styling hooks | [Early demo fixture; readability and visual design still open](09_system-overview-mockup.md#2026-12-19--consumer-styling-experiment-in-progress) | Fix far labels and verify styles and interactions |
 | 2026-12-19 | Reworked the technology demo as three synchronised rows | [Illustrated views](09_system-overview-mockup.md#2026-12-19--illustrated-technology-views) · 105 browser tests passed, narrated walkthrough captured | Review the art and the proposed scene template |
+| 2026-12-19 | Made Eras the initial theme and varied Manuscript seals by era | [Theme selection and seals](09_system-overview-mockup.md#2026-12-19--theme-selection-and-seals) · 106 browser checks passed | Review the updated artwork |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.

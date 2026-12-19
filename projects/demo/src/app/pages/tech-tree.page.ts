@@ -3,11 +3,41 @@ import { GraphCameraComponent, GraphCameraState, GraphCanvasComponent } from '@d
 import { Direction, placePieces, Point, routes } from './flowchart-scene';
 import { EXTRA, EXTRA_LINKS, LINKS, TECHS } from './tech-tree.fixture';
 
+/** One selector and the same reading order in comparison mode. */
 const STYLES = [
-  { id: 'atlas', name: 'Atlas', number: 'I' },
-  { id: 'manuscript', name: 'Manuscript', number: 'II' },
-  { id: 'epochs', name: 'Eras', number: 'III' },
+  { id: 'epochs', name: 'Eras', number: 'I' },
+  { id: 'atlas', name: 'Atlas', number: 'II' },
+  { id: 'manuscript', name: 'Manuscript', number: 'III' },
 ] as const;
+/** Compare is a temporary view, so reopening the demo restores the last single theme. */
+const THEME_KEY = 'demo.tech-tree.theme';
+
+function preferredTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    return STYLES.find(style => style.id === saved)?.id ?? STYLES[0].id;
+  } catch {
+    return STYLES[0].id;
+  }
+}
+
+/** Repeat one engraved segment around the seal. Tall and short rays alternate on compass roses. */
+function seal(points: number, ray: string, alternate = ray) {
+  return Array.from({ length: points }, (_, index) => ({
+    angle: index * 360 / points, path: index % 2 ? alternate : ray,
+  }));
+}
+
+/** Shapes share a 33-unit enamel centre and fit inside a 44-unit radius. */
+const SEALS: Record<string, ReturnType<typeof seal>> = {
+  Stone: seal(6, 'M-17 -28L-10 -37H10L17 -28Z'),
+  Bronze: seal(8, 'M-14 -30L0 -44L14 -30L0 -34Z'),
+  Print: seal(12, 'M-9 -31Q-13 -39 0 -42Q13 -39 9 -31L0 -35Z'),
+  Industrial: seal(12, 'M-8 -31L-6 -42H6L8 -31Z'),
+  Electronic: seal(8, 'M-11 -31L-5 -37V-42H5V-37L11 -31Z'),
+  Future: seal(16, 'M-7 -32L0 -44L7 -32Z', 'M-6 -32L0 -38L6 -32Z'),
+  Speculative: seal(8, 'M-13 -30L-5 -36L0 -44L5 -36L13 -30Z', 'M-10 -30L0 -37L10 -30Z'),
+};
 type Style = typeof STYLES[number]['id'] | 'compare';
 /** Leave room for labels, a status badge and connectors between pieces. */
 const PITCH = { x: 276, y: 114 };
@@ -26,12 +56,13 @@ const IMMEDIATE = { animate: false };
 })
 export class TechTreePage {
   protected readonly styles = STYLES;
+  protected readonly seals = SEALS;
   protected readonly contours = Array.from({ length: 15 }, (_, i) => i);
 
   protected reveal(id: string, event: FocusEvent): void {
     if ((event.target as HTMLElement).matches(':focus-visible')) this.jump(id);
   }
-  protected readonly look = signal<Style>('compare');
+  protected readonly look = signal<Style>(preferredTheme());
   protected readonly rows = computed(() => STYLES.filter(s => this.look() === 'compare' || this.look() === s.id));
   protected readonly showDetails = signal(false);
   protected readonly selected = signal('irrigation');
@@ -81,6 +112,12 @@ export class TechTreePage {
   protected switchStyle(style: Style): void {
     this.leader = 0;
     this.look.set(style);
+    if (style === 'compare') return;
+    try {
+      localStorage.setItem(THEME_KEY, style);
+    } catch {
+      // Keep the in-memory selection if browser storage is disabled.
+    }
   }
 
   protected layout(canvas: GraphCanvasComponent): void {

@@ -5,6 +5,9 @@ test('the three views share a camera, a research priority and the selected disco
   const buttons = (name: string) => page.getByRole('button', { name, exact: true });
   const selected = page.locator('aside h2');
   const irrigation = page.locator('.piece[data-id=irrigation]');
+  await expect(buttons('Eras')).toHaveAttribute('aria-pressed', 'true');
+  await expect(irrigation).toHaveCount(1);
+  await buttons('Compare').click();
   await expect(irrigation).toHaveCount(3);
   await expect(page.locator('.piece[data-id=preservation]').first()).toBeInViewport();
   await page.locator('.choice button').last().click();
@@ -43,9 +46,39 @@ test('the three views share a camera, a research priority and the selected disco
 test('a phone can inspect a choice and return without losing the selection', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tech-tree');
+  await page.getByRole('button', { name: 'Atlas', exact: true }).click();
   await page.locator('.atlas [data-id=preservation]').click();
   await page.locator('.drawer').click();
   await expect(page.locator('aside h2')).toHaveText('Preservation');
   await page.locator('.drawer').click();
   await expect(page.locator('.atlas [data-id=preservation][aria-pressed=true]')).toBeInViewport();
+});
+
+test('Manuscript frames follow the era and Compare preserves the preferred theme', async ({ page }) => {
+  await page.goto('/tech-tree');
+  const theme = (name: string) => page.getByRole('button', { name, exact: true });
+  await theme('Manuscript').click();
+  const seals = page.locator('.manuscript .piece');
+  await expect(seals).toHaveCount(11);
+  const frames = await seals.evaluateAll(nodes => nodes.map(node => {
+    const label = node.querySelector<HTMLElement>('.copy')!;
+    const icon = node.querySelector<HTMLElement>('.emblem')!;
+    return {
+      era: node.getAttribute('data-era'),
+      border: Array.from(node.querySelectorAll('.ray'), ray => ray.getAttribute('d')).join(' '),
+      gap: label.offsetLeft - icon.offsetLeft - icon.offsetWidth,
+    };
+  }));
+  const byEra = new Map(frames.map(frame => [frame.era, frame.border]));
+  expect(new Set(byEra.values()).size).toBe(7);
+  for (const frame of frames) {
+    expect(frame.border).toBeTruthy();
+    expect(frame.border).toEqual(byEra.get(frame.era));
+    expect(frame.gap).toBeGreaterThanOrEqual(6);
+  }
+  await theme('Compare').click();
+  await page.reload();
+  await expect(theme('Manuscript')).toHaveAttribute('aria-pressed', 'true');
+  await expect(seals).toHaveCount(11);
+  await expect(page.locator('article')).toHaveCount(1);
 });

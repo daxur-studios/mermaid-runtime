@@ -16,6 +16,18 @@ h1, h2 { margin: 0; font: 29px Georgia, serif; letter-spacing: .02em; }
 nav button, .dense { color: var(--dim); font-weight: 500; padding: 0 18px; height: 40px; }
 nav button:hover, .dense:hover, .camera button:hover, .related button:hover { color: #ffdf98; }
 header nav { gap: 6px; }
+.swatch { width: 18px; height: 18px; }
+.swatch[data-theme=epochs] {
+  background: linear-gradient(120deg,#cd864f 33%,#eed6ae 33% 55%,#54cebf 55% 76%,#a991f4 76%);
+  clip-path: polygon(25% 0,100% 0,75% 100%,0 100%);
+}
+.swatch[data-theme=atlas] { border-radius: 50%; border: 1px solid #96d9d0; background: radial-gradient(circle,#96d9d0 22%,#234448 25%); }
+.swatch[data-theme=manuscript] {
+  background: radial-gradient(circle,#903e2b 35%,#ffdc90 38%);
+  clip-path: polygon(50% 0,65% 17%,85% 15%,83% 35%,100% 50%,83% 65%,85% 85%,65% 83%,50% 100%,35% 83%,15% 85%,17% 65%,0 50%,17% 35%,15% 15%,35% 17%);
+}
+.compare-button svg { width: 17px; }
+.compare-button { border-left: 1px solid var(--line); }
 header nav button { position: relative; font: 17px Georgia, serif; }
 header nav button[aria-pressed=true] {
   color: var(--gold); background: linear-gradient(transparent,#efbc6821); border-bottom: 1px solid;
@@ -78,6 +90,11 @@ strong { font-size: 18px; line-height: 1.05; }
   .copy small { color: #a2c5c5; }
   strong { font-weight: 550; }
 }
+.strips:not(.compare) .range {
+  transform-origin: bottom;
+  transform: scaleY(.56);
+  @media (max-width: 620px) { transform: scaleY(.3); }
+}
 .manuscript {
   --road: #8f6134; --outline: #f4dead; --trace: #942e19;
   color: #653a23; background: radial-gradient(ellipse, #f7e7bb 0%,#e3ca93 67%,#c39a5d);
@@ -85,18 +102,21 @@ strong { font-size: 18px; line-height: 1.05; }
   .mountains { fill: #9c653b29; }
   .roads path:not(.under,.bead) { stroke-dasharray: 5 5; }
   .roads .under { stroke-width: 8px; }
-  .piece { width: 236px; height: 94px; padding: 0 19px 0 0; gap: 0; color: #392013; filter: drop-shadow(1px 4px 2px #48271255); --enamel: #345e52; }
+  .piece { width: 236px; height: 94px; padding: 0 23px 0 0; gap: 7px; color: #392013; filter: drop-shadow(1px 4px 2px #48271255); --enamel: #345e52; }
   .piece:hover { filter: drop-shadow(0 1px 4px #7c3419); }
   .piece[aria-pressed=true] { filter: drop-shadow(0 0 1px #651f0e) drop-shadow(0 0 4px #922e14); }
   .piece[aria-pressed=true]::after { top: -4px; }
-  .piece[data-id=irrigation], .piece[data-id=orbit] { --enamel: #20576e; }
-  .piece[data-id=preservation], .piece[data-id=power] { --enamel: #9c4027; }
-  .piece[data-id=markets], .piece[data-id=ai] { --enamel: #604064; }
+  [data-era=Bronze] { --enamel: #994020; }
+  [data-era=Print] { --enamel: #753458; }
+  [data-era=Industrial] { --enamel: #394d64; }
+  [data-era=Electronic] { --enamel: #066466; }
+  [data-era=Future] { --enamel: #4e3475; }
+  [data-era=Speculative] { --enamel: #23376f; }
   .scroll { stroke: none; }
-  .emblem { width: 92px; color: #ffe7a8; }
+  .emblem { width: 90px; color: #ffe7a8; }
   .emblem svg { fill: #efd37e2e; }
-  .copy { margin-left: -2px; gap: 2px; }
-  .copy small { color: #8d481d; font: bold 10px Georgia, serif; }
+  .copy { gap: 2px; }
+  .copy small { color: var(--enamel); font: bold 10px Georgia, serif; }
   strong { font: bold 17px/1 Georgia, serif; }
   .piece .mark { right: 8px; top: 3px; }
   .piece:is([data-id=ai],[data-id=orbit],[data-id=power]) {
@@ -167,7 +187,7 @@ strong { font-size: 18px; line-height: 1.05; }
   .piece .mark { width: 44px; height: 44px; top: -15px; right: -13px; }
   .piece[aria-pressed=true]::after { top: -19px; border-width: 12px; }
 }
-.manuscript .far .face { background: #fae7b8; border: 6px double #764123; border-radius: 40% 8%; }
+.manuscript .far .face { background: #fae7b8; border: 6px double var(--enamel); border-radius: 40% 8%; }
 .manuscript .far .piece { height: 80px; }
 .manuscript .far .piece strong { font-size: 25px; }
 aside { background: linear-gradient(#1b2d31,#101b20); border-left: 1px solid #585341; padding: 22px; overflow: auto; display: flex; flex-direction: column; gap: 21px; }
@@ -213,7 +233,15 @@ em { display: block; font: 12px 'Segoe UI', sans-serif; color: #c6cfc8; margin-t
   .brand svg { width: 32px; height: 32px; }
   h1 { font-size: 24px; }
   header nav { order: 3; width: 100%; justify-content: center; }
-  header nav button { font-size: 15px; }
+  header nav button { font-size: 15px; gap: 5px; }
+  @media (max-width: 420px) {
+    header nav { gap: 2px; }
+    header nav button { padding: 0 5px; }
+    .swatch, .compare-button svg { width: 13px; height: 13px; }
+  }
+  @media (max-width: 365px) {
+    .swatch, .compare-button svg { display: none; }
+  }
   .row-name { font-size: 10px; top: 6px; left: 10px; }
   aside { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); }
   .legend { margin: 0; }
