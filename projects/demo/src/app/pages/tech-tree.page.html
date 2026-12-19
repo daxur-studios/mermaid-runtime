@@ -49,11 +49,6 @@
   </defs>
 </svg>
 
-<!-- One real canvas measures the graph for all interchangeable views. -->
-<mr-graph-canvas #source class="layout-source" inert aria-hidden="true"
-  [nodes]="all()" [transitions]="links()" [direction]="direction()" [showMinimap]="false"
-  cameraControlsPlacement="host" (renderSettled)="layout(source)" />
-
 <header>
   <div class="brand"><svg><use href="#rose"/></svg><h1>Technology</h1></div>
   <nav aria-label="Theme">
@@ -91,7 +86,9 @@
       </div>
     </div>
 
-    <section class="strips" [class.compare]="look() === 'compare'">
+    <section [mrFlowchart]="pieces()" #chart="mrFlowchart" [cell]="cell()" [transitions]="links()"
+      [direction]="direction()" (settled)="focus()" class="strips" [class.compare]="look() === 'compare'">
+      @if (chart.error(); as error) { <p role="alert">{{ error.message }}</p> }
       @for (style of rows(); track $index; let i = $index) {
         <article #pane [class]="style.id" [attr.aria-label]="style.name">
           <svg class="terrain" preserveAspectRatio="none" viewBox="0 0 1400 260" aria-hidden="true">
@@ -115,45 +112,42 @@
             <span class="row-name">{{ style.number }} &nbsp; {{ style.name }}</span>
           }
           <mr-graph-camera #lens controlsPlacement="host" (userInteract)="interact(i)" (cameraChange)="sync(i, $event)">
-            <div class="world" [style.width.px]="width()" [style.height.px]="height()"
-              [class.far]="lens.cameraState().scale < .68" [class.distant]="lens.cameraState().scale < .35">
-              <svg class="roads" [attr.width]="width()" [attr.height]="height()" aria-hidden="true">
-                @for (edge of paths(); track edge.from + ':' + edge.to) {
-                  @let path = style.id === 'epochs' ? edge.elbow : edge.smooth;
-                  <g [class.traced]="edge.from === selected() || edge.to === selected()">
-                    <path class="under" [attr.d]="path"/><path [attr.d]="path"/>
-                    <path class="bead" [attr.transform]="'translate(' + edge.x + ' ' + edge.y + ')'" d="M0 -5L5 0L0 5L-5 0Z"/>
-                  </g>
+            <ng-template #connector let-edge>
+              @let path = style.id === 'epochs' ? edge.elbow : edge.smooth;
+              <svg:g class="roads" [class.traced]="edge.from === selected() || edge.to === selected()">
+                <svg:path class="under" [attr.d]="path"/><svg:path [attr.d]="path"/>
+                <svg:path class="bead" [attr.transform]="'translate(' + edge.x + ' ' + edge.y + ')'" d="M0 -5L5 0L0 5L-5 0Z"/>
+              </svg:g>
+            </ng-template>
+            <ng-template #piece let-p>
+              <button class="piece" [attr.data-id]="p.id" [attr.data-era]="p.era" [attr.data-state]="p.state"
+                [attr.aria-pressed]="selected() === p.id"
+                [attr.aria-label]="p.title + ', ' + stateNames[p.state]" (click)="selected.set(p.id)"
+                (focus)="reveal(p.id, $event)">
+                <span class="face"></span>
+                @if (style.id === 'manuscript') {
+                  <svg class="scroll" viewBox="0 0 236 94" aria-hidden="true">
+                    <path fill="var(--enamel)" stroke="#593c1d" d="M42 17H232L223 47L232 77H42Z"/>
+                    <path fill="#f8e8bb" stroke="#683c24" d="M38 17Q75 10 137 15T222 13Q211 47 222 79Q196 86 137 80T38 80Z"/>
+                    <path stroke="var(--enamel)" d="M70 20Q94 17 137 20T215 19M70 74Q100 70 137 75T215 74"/>
+                    <g transform="translate(45 47)" stroke="#593c1d" stroke-width="1.4">
+                      <circle r="35" fill="var(--enamel)"/>
+                      @for (ray of seals[p.era]; track ray.angle) {
+                        <path class="ray" [attr.transform]="'rotate(' + ray.angle + ')'" [attr.d]="ray.path" fill="url(#leaf)"/>
+                      }
+                      <circle r="33" fill="var(--enamel)" stroke="url(#leaf)" stroke-width="3"/>
+                      <circle r="29" stroke="#f6d381" stroke-dasharray="1 4"/>
+                      <circle r="26" fill="url(#hatch)" stroke="#f6d381"/>
+                    </g>
+                  </svg>
                 }
-              </svg>
-              @for (p of pieces(); track p.id) {
-                <button class="piece" [attr.data-id]="p.id" [attr.data-era]="p.era" [attr.data-state]="p.state"
-                  [style.left.px]="p.x" [style.top.px]="p.y" [attr.aria-pressed]="selected() === p.id"
-                  [attr.aria-label]="p.title + ', ' + stateNames[p.state]" (click)="selected.set(p.id)"
-                  (focus)="reveal(p.id, $event)">
-                  <span class="face"></span>
-                  @if (style.id === 'manuscript') {
-                    <svg class="scroll" viewBox="0 0 236 94" aria-hidden="true">
-                      <path fill="var(--enamel)" stroke="#593c1d" d="M42 17H232L223 47L232 77H42Z"/>
-                      <path fill="#f8e8bb" stroke="#683c24" d="M38 17Q75 10 137 15T222 13Q211 47 222 79Q196 86 137 80T38 80Z"/>
-                      <path stroke="var(--enamel)" d="M70 20Q94 17 137 20T215 19M70 74Q100 70 137 75T215 74"/>
-                      <g transform="translate(45 47)" stroke="#593c1d" stroke-width="1.4">
-                        <circle r="35" fill="var(--enamel)"/>
-                        @for (ray of seals[p.era]; track ray.angle) {
-                          <path class="ray" [attr.transform]="'rotate(' + ray.angle + ')'" [attr.d]="ray.path" fill="url(#leaf)"/>
-                        }
-                        <circle r="33" fill="var(--enamel)" stroke="url(#leaf)" stroke-width="3"/>
-                        <circle r="29" stroke="#f6d381" stroke-dasharray="1 4"/>
-                        <circle r="26" fill="url(#hatch)" stroke="#f6d381"/>
-                      </g>
-                    </svg>
-                  }
-                  <span class="emblem"><svg><use [attr.href]="p.id.startsWith('extra') ? '#chips' : '#' + p.id"/></svg></span>
-                  <span class="copy"><small>{{ p.era }}</small><strong>{{ p.title }}</strong></span>
-                  <span class="mark" [attr.data-state]="p.state"><svg><use [attr.href]="'#' + p.state"/></svg></span>
-                </button>
-              }
-            </div>
+                <span class="emblem"><svg><use [attr.href]="p.id.startsWith('extra') ? '#chips' : '#' + p.id"/></svg></span>
+                <span class="copy"><small>{{ p.era }}</small><strong>{{ p.title }}</strong></span>
+                <span class="mark" [attr.data-state]="p.state"><svg><use [attr.href]="'#' + p.state"/></svg></span>
+              </button>
+            </ng-template>
+            <mr-flowchart-scene class="world" [graph]="chart" [nodeTemplate]="piece" [connectorTemplate]="connector"
+              [class.far]="lens.cameraState().scale < .68" [class.distant]="lens.cameraState().scale < .35" />
           </mr-graph-camera>
         </article>
       }

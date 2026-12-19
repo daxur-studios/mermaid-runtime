@@ -9,7 +9,7 @@ Source: [Runbook index](../runbook/00_index.md), [user context](../runbook/01_co
 | Order | Plan | Status | Exit condition |
 | --- | --- | --- | --- |
 | 1 | [Work-style demos](03_work-style-demos.md) | Done (initial slice) | Representative pages and regression checks are available; hands-on feedback is next |
-| 2 | [Interactive E2E slice](01_interactive-e2e-slice.md) | Draft | A small representative run can be configured and inspected with stable, usable Angular node controls |
+| 2 | [Interactive E2E slice](01_interactive-e2e-slice.md) | In progress | A small representative run can be configured and inspected with stable, usable Angular node controls |
 | 3 | [Activity and system views](02_activity-and-system-views.md) | Draft | Correlated observations drive understandable activity and a feature-scoped system view |
 
 The [work-style demo](../runbook/04_work-style-demos.md) is available. The latest proposal puts runner correctness and camera behaviour ahead of further demo work. The sequence below records the original roadmap.

@@ -9,6 +9,16 @@ test('the three views share a camera, a research priority and the selected disco
   await expect(irrigation).toHaveCount(1);
   await buttons('Compare').click();
   await expect(irrigation).toHaveCount(3);
+  await expect(page.locator('mr-graph-canvas')).toHaveCount(0);
+  const scenes = page.locator('mr-flowchart-scene');
+  await expect(scenes).toHaveCount(3);
+  expect(await scenes.evaluateAll(rows => rows.map(row => [row.clientWidth, row.clientHeight])))
+    .toEqual([[2484, 228], [2484, 228], [2484, 228]]);
+  const branch = await scenes.evaluateAll(rows => rows.map(row =>
+    row.querySelector('.roads.traced path')?.getAttribute('d')));
+  expect(branch[0]).toContain(' V');
+  expect(branch[1]).toContain(' C');
+  expect(branch[2]).toBe(branch[1]);
   await expect(page.locator('.piece[data-id=preservation]').first()).toBeInViewport();
   await page.locator('.choice button').last().click();
   await expect(selected).toHaveText('Preservation');
@@ -37,7 +47,9 @@ test('the three views share a camera, a research priority and the selected disco
   await buttons('11 techs').click();
   await expect(page.locator('.piece')).toHaveCount(29);
   await buttons('Arrange top to bottom').click();
-  await expect.poll(() => page.locator('.piece[data-id=ai]').evaluate(el => el.offsetTop)).toBeGreaterThan(700);
+  await expect.poll(() => scenes.evaluate(el => el.clientHeight)).toBe(1140);
+  await expect.poll(() => page.locator('.piece[data-id=ai]').evaluate(el =>
+    el.getBoundingClientRect().y - el.closest('mr-flowchart-scene')!.getBoundingClientRect().y)).toBeGreaterThan(500);
   await buttons('Fit whole tree').click();
   await expect(page.locator('.piece[data-id=gather]')).toBeInViewport();
   await expect(page.locator('.piece[data-id=extra17]')).toBeInViewport();

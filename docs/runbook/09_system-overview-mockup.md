@@ -75,3 +75,15 @@ Demo page `/system-overview` ([page](../../projects/demo/src/app/pages/system-ov
 **Code-verified.** Production demo built with existing budget and dependency warnings. All 106 Chromium checks passed, including theme recall after Compare, distinct seal patterns, spacing, linked cameras, dense layout and phone-sized navigation. Local evidence only, regenerate with the Stop Motion UI command above for the updated six-scene, 34.4 s narrated walkthrough. The recipe now focuses on theme selection.
 
 **Open.** Review the revised artwork. Physical devices and arbitrary graph layouts remain outside this sample.
+
+## 2026-12-19 · Custom flowchart scenes
+
+**User-reported.** All three themes were approved. Keep them visually stable and make the node and connector templates reusable.
+
+**Code-verified.** [Custom scenes](../../README.md#custom-flowchart-scenes) share one structural Mermaid render. The layout directive reads node translations from detached SVG. The scene places Angular controls and SVG links. Removed the demo's hidden canvas, minimap measurements and route builder. An editable test host keeps focus and unsaved text across status changes. Existing viewers and package requirements are unchanged.
+
+**Code-verified.** Matched 12 local captures against the preceding demo. The link SVG stayed 2484 × 228 and 2760 × 570 dense, or 584 × 1026 and 1500 × 1140 top-down. Measured node centres shifted less than 0.001 CSS px. Small raster differences remain. Repeat at 1540 × 944 with the chapter, fit, direction and density controls and at 390 × 844 in Manuscript. The recording command above produced a new 34.4 s narrated walkthrough.
+
+**Code-verified.** Library and demo built with existing demo budget and dependency warnings. The strict consumer example and agent sync check passed. 187 library tests passed using system Chrome. One live preview expired during the shared browser run. All 106 passed in isolation with unchanged timeouts.
+
+**Open.** Targets flat graphs with a common cell size. Long links clear intervening nodes but can share the same outside lane. The [interactive controls trial](../plans/01_interactive-e2e-slice.md) and use in a separate application remain open. Reverting this change restores the previous demo and removes the opt-in exports.

@@ -16,6 +16,42 @@
  * See `docs/draft/033_task-graph-library-extraction.md` for the extraction plan.
  */
 export namespace MermaidRuntime {
+  /** Minimum identity for a custom scene. The title is a layout hint only. */
+  export interface FlowchartNode {
+    id: string;
+    title?: string;
+  }
+
+  /** Centre spacing in scene pixels, including a gutter on each side of the artwork. */
+  export interface FlowchartCell {
+    width: number;
+    height: number;
+    /** Straight lead into each curve along the flow axis. Defaults to zero. */
+    curveInset?: number;
+  }
+
+  /** A centre in unscaled scene coordinates. */
+  export interface FlowchartPoint {
+    x: number;
+    y: number;
+  }
+
+  /** SVG path alternatives and an on-path anchor for a badge or label. */
+  export interface FlowchartConnector extends FlowchartPoint {
+    from: string;
+    to: string;
+    smooth: string;
+    elbow: string;
+  }
+
+  /** One settled geometry shared by any number of Angular views. */
+  export interface FlowchartLayout {
+    width: number;
+    height: number;
+    positions: ReadonlyMap<string, FlowchartPoint>;
+    connectors: readonly FlowchartConnector[];
+  }
+
   /** Host-supplied visual evidence. Keep one video object per attempt to resume on remount. */
   export type PreviewMedia = {
     /** Trusted browser URL, including host-owned blob URLs and image data URLs. */

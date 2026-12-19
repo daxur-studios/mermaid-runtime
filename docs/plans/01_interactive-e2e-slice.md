@@ -1,6 +1,7 @@
 # Interactive E2E slice
 
-Date: 2026-10-05. Status: Draft; not implemented.
+Date: 2026-10-05. Status: In progress. [Custom scenes](../runbook/09_system-overview-mockup.md#2026-12-19--custom-flowchart-scenes)
+cover fixed spacing, live Angular templates and focus across status changes. The trip control trial remains open.
 
 Priority update: [work-style demos](03_work-style-demos.md) come first following the user's clarification. Those demos exercise existing seams and inspector configuration; they do not implement this plan's Angular controls inside nodes.
 

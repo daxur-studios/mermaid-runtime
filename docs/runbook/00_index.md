@@ -100,5 +100,6 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-19 | Compared a synthetic technology graph with existing styling hooks | [Early demo fixture; readability and visual design still open](09_system-overview-mockup.md#2026-12-19--consumer-styling-experiment-in-progress) | Fix far labels and verify styles and interactions |
 | 2026-12-19 | Reworked the technology demo as three synchronised rows | [Illustrated views](09_system-overview-mockup.md#2026-12-19--illustrated-technology-views) · 105 browser tests passed, narrated walkthrough captured | Review the art and the proposed scene template |
 | 2026-12-19 | Made Eras the initial theme and varied Manuscript seals by era | [Theme selection and seals](09_system-overview-mockup.md#2026-12-19--theme-selection-and-seals) · 106 browser checks passed | Review the updated artwork |
+| 2026-12-19 | Migrated the three approved themes to [custom flowchart scenes](09_system-overview-mockup.md#2026-12-19--custom-flowchart-scenes) | 12 matched views, 187 unit and 106 browser checks passed | Review the opt-in API and trial it in a consuming app |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.

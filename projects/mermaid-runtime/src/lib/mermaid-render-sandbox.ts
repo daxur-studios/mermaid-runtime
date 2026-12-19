@@ -32,6 +32,7 @@ export function ensureMermaidTemporaryRenderIsolation(document: Document): void 
   const style = document.createElement('style');
   style.id = MERMAID_TEMP_STYLE_ID;
   style.textContent = `
+    body > div[id^="dmr-flowchart-"],
     body > div[id^="dmr-main-graph-"],
     body > div[id^="dmr-sg-preview-"],
     body > div[id^="dmr-graph-preview-simple-"],

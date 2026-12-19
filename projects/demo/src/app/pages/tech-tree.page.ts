@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild, viewChildren } from '@angular/core';
-import { GraphCameraComponent, GraphCameraState, GraphCanvasComponent } from '@daxur-studios/mermaid-runtime';
-import { Direction, placePieces, Point, routes } from './flowchart-scene';
+import { FlowchartDirective, FlowchartSceneComponent, GraphCameraComponent, GraphCameraState } from '@daxur-studios/mermaid-runtime';
 import { EXTRA, EXTRA_LINKS, LINKS, TECHS } from './tech-tree.fixture';
 
 /** One selector and the same reading order in comparison mode. */
@@ -40,7 +39,9 @@ const SEALS: Record<string, ReturnType<typeof seal>> = {
 };
 type Style = typeof STYLES[number]['id'] | 'compare';
 /** Leave room for labels, a status badge and connectors between pieces. */
-const PITCH = { x: 276, y: 114 };
+const CELL = { width: 276, height: 114 };
+/** Keep the horizontal curve beneath the solid part of the emblem. */
+const CURVE_INSET_PX = 91;
 /** Frame several ranks without sacrificing the text at a narrow window size. */
 const RANKS_IN_VIEW = 5;
 const MIN_READING_SCALE = .74;
@@ -49,7 +50,7 @@ const IMMEDIATE = { animate: false };
 
 /** One Mermaid layout feeds interchangeable artwork and synchronised cameras. */
 @Component({
-  imports: [GraphCanvasComponent, GraphCameraComponent],
+  imports: [FlowchartDirective, FlowchartSceneComponent, GraphCameraComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tech-tree.page.html',
   styleUrl: './tech-tree.page.scss',
@@ -68,7 +69,8 @@ export class TechTreePage {
   protected readonly selected = signal('irrigation');
   protected readonly research = signal('irrigation');
   protected readonly dense = signal(false);
-  protected readonly direction = signal<Direction>('LR');
+  protected readonly direction = signal<'LR' | 'TD'>('LR');
+  protected readonly cell = computed(() => ({ ...CELL, curveInset: this.direction() === 'LR' ? CURVE_INSET_PX : 0 }));
   protected readonly all = computed(() => this.dense() ? [...TECHS, ...EXTRA] : TECHS);
   protected readonly links = computed(() => this.dense() ? [...LINKS, ...EXTRA_LINKS] : LINKS);
   protected readonly tech = computed(() => this.all().find(t => t.id === this.selected()) ?? TECHS[2]);
@@ -80,14 +82,11 @@ export class TechTreePage {
   protected readonly stateNames: Record<string, string> = {
     complete: 'Known', running: 'Researching', available: 'Available', undone: 'Locked',
   };
-  protected readonly positions = signal(new Map<string, Point>());
-  protected readonly paths = computed(() => routes(this.positions(), this.links(), this.direction()));
-  protected readonly pieces = computed(() => this.all().flatMap(t => {
-    const p = this.positions().get(t.id);
-    return p ? [{ ...p, ...t, state: this.research() === t.id ? 'running' : t.status }] : [];
-  }));
-  protected readonly width = computed(() => Math.max(0, ...this.pieces().map(p => p.x)) + PITCH.x / 2);
-  protected readonly height = computed(() => Math.max(0, ...this.pieces().map(p => p.y)) + PITCH.y / 2);
+  protected readonly pieces = computed(() => this.all().map(t => ({
+    ...t, state: this.research() === t.id ? 'running' : t.status,
+  })));
+  private readonly chart = viewChild.required(FlowchartDirective);
+  private readonly layout = computed(() => this.chart().layout());
   protected readonly cameras = viewChildren(GraphCameraComponent);
   private readonly first = viewChild.required<ElementRef<HTMLElement>>('pane');
   private readonly destroyRef = inject(DestroyRef);
@@ -99,7 +98,7 @@ export class TechTreePage {
     const observer = new ResizeObserver(([entry]) => {
       const old = this.size;
       this.size = entry.contentRect;
-      if (!this.positions().size) return;
+      if (!this.layout()?.positions.size) return;
       if (!old.width) return this.focus();
       if (this.fit) return this.overview();
       const state = this.cameras()[0].cameraState();
@@ -120,11 +119,6 @@ export class TechTreePage {
     }
   }
 
-  protected layout(canvas: GraphCanvasComponent): void {
-    this.positions.set(placePieces(canvas.minimapNodes(), this.direction(), PITCH));
-    this.focus();
-  }
-
   protected name(id: string): string {
     return this.all().find(t => t.id === id)?.title ?? id;
   }
@@ -140,16 +134,17 @@ export class TechTreePage {
   }
 
   protected focus(): void {
-    const p = this.positions().get(this.selected());
-    if (!p || !this.size.width) return;
+    const layout = this.layout();
+    const p = layout?.positions.get(this.selected());
+    if (!layout || !p || !this.size.width) return;
     const { width, height } = this.size;
     const across = this.direction() === 'LR';
-    const scale = Math.min(MAX_READING_SCALE, Math.max(MIN_READING_SCALE, width / (RANKS_IN_VIEW * PITCH.x)), height / ((across ? 2 : 3) * PITCH.y));
+    const scale = Math.min(MAX_READING_SCALE, Math.max(MIN_READING_SCALE, width / (RANKS_IN_VIEW * CELL.width)), height / ((across ? 2 : 3) * CELL.height));
     const fork = ['irrigation', 'preservation', 'robotics', 'orbit'].includes(this.selected());
-    const y = across && fork && !this.dense() ? this.height() / 2 : p.y;
-    const x = !across && fork && !this.dense() && width > 550 ? this.width() / 2 : p.x;
+    const y = across && fork && !this.dense() ? layout.height / 2 : p.y;
+    const x = !across && fork && !this.dense() && width > 550 ? layout.width / 2 : p.x;
     this.fit = false;
-    this.move({ scale, x: this.offset(width, this.width(), x, scale), y: this.offset(height, this.height(), y, scale) });
+    this.move({ scale, x: this.offset(width, layout.width, x, scale), y: this.offset(height, layout.height, y, scale) });
   }
 
   private offset(view: number, extent: number, centre: number, scale: number): number {
@@ -158,10 +153,12 @@ export class TechTreePage {
   }
 
   protected overview(): void {
+    const layout = this.layout();
+    if (!layout?.width || !layout.height) return;
     this.fit = true;
     const { width, height } = this.size;
-    const scale = Math.min(width / this.width(), height / this.height());
-    this.move({ scale, x: (width - this.width() * scale) / 2, y: (height - this.height() * scale) / 2 });
+    const scale = Math.min(width / layout.width, height / layout.height);
+    this.move({ scale, x: (width - layout.width * scale) / 2, y: (height - layout.height * scale) / 2 });
   }
 
   protected interact(index: number): void {
@@ -170,7 +167,7 @@ export class TechTreePage {
   }
 
   protected sync(index: number, state: GraphCameraState): void {
-    if (index === this.leader && this.positions().size) this.move(state, index);
+    if (index === this.leader && this.layout()?.positions.size) this.move(state, index);
   }
 
   private move(state: GraphCameraState, except = -1): void {

@@ -1,0 +1,21 @@
+@if (geometry(); as layout) {
+  <svg class="flowchart-scene__links" [attr.width]="layout.width" [attr.height]="layout.height" aria-hidden="true">
+    @for (edge of layout.connectors; track edge) {
+      @if (connectorTemplate(); as draw) {
+        <ng-container [ngTemplateOutlet]="draw"
+          [ngTemplateOutletContext]="{ $implicit: edge, transition: graph().transitions()[$index] }" />
+      } @else {
+        <path [attr.d]="edge.smooth" />
+      }
+    }
+  </svg>
+  @for (node of graph().mrFlowchart(); track node.id) {
+    @if (layout.positions.get(node.id); as point) {
+      <div class="flowchart-scene__node" [style.left.px]="point.x" [style.top.px]="point.y"
+        (pointerdown)="$event.stopPropagation()">
+        <ng-container [ngTemplateOutlet]="nodeTemplate()"
+          [ngTemplateOutletContext]="{ $implicit: node, point: point }" />
+      </div>
+    }
+  }
+}

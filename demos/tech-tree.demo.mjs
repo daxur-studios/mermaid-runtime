@@ -11,7 +11,7 @@ export default defineDemo({
   viewport: { width: 1540, height: 944 },
   async run({ page, demo }) {
     await page.goto('/tech-tree');
-    await expect(page.locator('mr-graph-canvas')).toHaveAttribute('data-render-phase', 'stable');
+    await expect(page.locator('mr-flowchart-scene .piece')).toHaveCount(11);
     const selected = page.locator('aside h2');
     const button = name => page.getByRole('button', { name, exact: true });
     await expect(button('Eras')).toHaveAttribute('aria-pressed', 'true');
