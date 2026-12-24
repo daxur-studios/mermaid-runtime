@@ -94,3 +94,7 @@ All of these, plus the label overlap, finished-node ring and dark-mode tooltip, 
 
 - User picks from [plan 09](../plans/09_daemon-extraction-candidates.md).
 - ~~Fix the config cache (small, independent).~~ Done: [fix](#fix-code-verified).
+
+## Local commit review (2026-12-17)
+
+**Code-verified.** [Git safety](../../AGENTS.md#git-safety--never-destroy-uncommitted-work) now defers local commit decisions to the owner's review policy. Without it, leave changes unstaged. Pushes still require an explicit request. Regenerated the instruction copies and passed `npm run check:agent-instructions`. No library behaviour changed.
