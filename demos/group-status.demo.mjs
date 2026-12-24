@@ -2,11 +2,14 @@ import { expect } from '@playwright/test';
 import { defineDemo } from '@daxur-studios/stop-motion-ui';
 import { captureOptions, waitForStableGraph, waitForWholeGraphInView } from './capture-options.mjs';
 
+/** The first page load compiles Mermaid's dependencies, which is slow on a busy machine. */
+const FIRST_LOAD_TIMEOUT_MS = 90_000;
+
 export default defineDemo({
   ...captureOptions(4221),
   viewport: { width: 1600, height: 960 },
   async run({ page, demo }) {
-    await page.goto('/graph-interactions/subgraphs?scenario=stopped');
+    await page.goto('/graph-interactions/subgraphs?scenario=stopped', { timeout: FIRST_LOAD_TIMEOUT_MS });
     const generation = await waitForStableGraph(page);
     await page.getByLabel('Direction').selectOption('LR');
     await waitForStableGraph(page, generation);

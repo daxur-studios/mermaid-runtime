@@ -42,3 +42,7 @@ Plan: [Plan 11 — Node progress and overlay fixes](../plans/11_node-progress-an
 - `mr-graph-preview-simple` and `mr-graph-preview-mermaid`, used directly, show statuses as given. `mr-graph-preview` corrects them.
 
 ## Validation
+- **Code-verified.** Library and demo builds passed. Unit tests passed: 206 library, 33 demo.
+- **Code-verified.** The new [browser test](../../e2e/subgraph-status.spec.ts) passed, including no Mermaid re-render when the mode changes.
+- **Open.** The full browser run passed 102 of 104. Two live checks in `browser-preview.spec.ts` failed on a shared, busy machine. One passed on a rerun. The immediate retry test failed again and is being compared with `main`.
+- **Open.** Not tried in the reporting host app.
