@@ -1,4 +1,6 @@
 export * from './lib/task-graph.component';
+export { FlowchartDirective } from './lib/flowchart/flowchart.directive';
+export { FlowchartSceneComponent } from './lib/flowchart/flowchart-scene.component';
 export { ActivityPreviewsComponent } from './lib/activity-previews/activity-previews.component';
 export { MediaPreviewComponent } from './lib/media-preview/media-preview.component';
 export * from './lib/graph-canvas/graph-canvas.component';

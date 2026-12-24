@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  position: relative;
+}
+
+.flowchart-scene__links {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: currentColor;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.flowchart-scene__node {
+  position: absolute;
+  width: max-content;
+  transform: translate(-50%, -50%);
+}

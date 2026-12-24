@@ -82,6 +82,7 @@ const example = `
 const sources = new Map([
   [resolve('consumer.ts'), example],
   [resolve('viewer.ts'), viewer],
+  [resolve('process.ts'), snippet(readme, '### Custom flowchart scenes', 'typescript')],
   [resolve('quick-start.ts'), quickStart],
   [resolve('adapter.ts'), adapter],
 ].map(([file, source]) => [file, source.replaceAll(`'${pkg.name}'`, "'./dist/mermaid-runtime'")]));
@@ -105,5 +106,5 @@ if (errors.length) {
   console.error(ts.formatDiagnosticsWithColorAndContext(errors, host));
   process.exitCode = 1;
 } else {
-  console.log('Required peers match. Viewer, adapter, bookmarks, config and activity previews compile without ngx-markdown.');
+  console.log('Required peers match. Viewer, custom scenes, adapter, bookmarks, config and activity previews compile without ngx-markdown.');
 }

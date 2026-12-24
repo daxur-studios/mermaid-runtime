@@ -62,6 +62,9 @@ for the camera buttons.
 
 ## Other components
 
+For custom HTML nodes and SVG connectors, the [custom flowchart example](https://github.com/daxur-studios/mermaid-runtime#custom-flowchart-scenes)
+shows how `FlowchartDirective` shares one layout between `FlowchartSceneComponent` views.
+
 `GraphCanvasComponent` (canvas only, with `[overlay]` / `[detail]` slots), `GraphCameraComponent`
 (generic pan/zoom), `TaskGraphReplayComponent` (timeline playback), `GraphCardComponent` and
 `GraphCardListComponent` (run lists and boards).

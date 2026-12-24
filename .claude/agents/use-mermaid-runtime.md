@@ -240,6 +240,15 @@ export class MyRefLoader implements TaskGraphRefLoader {
 
 The inspector omits the preview section gracefully when no loader is provided.
 
+## Custom flowchart scenes
+
+In source after 0.3.0, `FlowchartDirective` and `FlowchartSceneComponent` support flat graphs.
+A container with `[mrFlowchart]="nodes" [transitions]="links" [cell]="cell" #chart="mrFlowchart"`
+shares one layout across `<mr-flowchart-scene [graph]="chart" [nodeTemplate]="card" [connectorTemplate]="wire" />`
+instances. Each node template receives its record. The optional SVG template receives
+`edge.smooth`, `edge.elbow` and marker coordinates. The cell includes width, height and space
+around the artwork. See the README's custom flowchart example and the `/tech-tree` demo.
+
 ## Canvas-only (custom chrome)
 
 Chrome is projected via two attribute-selector slots on `mr-graph-canvas` —

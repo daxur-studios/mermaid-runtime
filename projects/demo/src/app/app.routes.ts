@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+  { path: 'tech-tree', loadComponent: () => import('./pages/tech-tree.page').then(m => m.TechTreePage) },
   {
     path: 'workflows',
     loadComponent: () => import('./pages/demo-area.page').then(m => m.DemoAreaPage),

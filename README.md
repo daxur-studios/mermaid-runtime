@@ -187,6 +187,56 @@ canvas's exposed signals through a template ref (`#canvas`):
 </mr-graph-canvas>
 ```
 
+### Custom flowchart scenes
+
+Use this optional API for HTML controls, illustrated nodes and custom SVG links.
+Available in this source tree after 0.3.0. The canvas and task graph defaults are unchanged.
+
+```typescript
+import { Component, signal } from '@angular/core';
+import { FlowchartDirective, FlowchartSceneComponent } from '@daxur-studios/mermaid-runtime';
+
+@Component({
+  selector: 'app-process',
+  imports: [FlowchartDirective, FlowchartSceneComponent],
+  template: `
+    <section [mrFlowchart]="steps" [transitions]="links" [cell]="cell" #chart="mrFlowchart">
+      <ng-template #card let-step>
+        <button [attr.aria-pressed]="selected() === step.id" (click)="selected.set(step.id)">
+          {{ step.title }}
+        </button>
+      </ng-template>
+      <ng-template #wire let-edge>
+        <svg:path [attr.d]="edge.elbow" [attr.stroke-width]="edge.from === selected() ? 3 : 1" />
+      </ng-template>
+      <mr-flowchart-scene [graph]="chart" [nodeTemplate]="card" [connectorTemplate]="wire" />
+      @if (chart.error(); as error) { <p role="alert">{{ error.message }}</p> }
+    </section>
+  `,
+})
+export class ProcessComponent {
+  readonly steps = [{ id: 'draft', title: 'Draft' }, { id: 'review', title: 'Review' }];
+  readonly links = [{ from: 'draft', to: 'review' }];
+  readonly cell = { width: 180, height: 80 };
+  readonly selected = signal('draft');
+}
+```
+
+- Supply immutable records with unique string IDs. The optional title influences Mermaid spacing.
+  Use explicit links and `direction="LR"` (default) or `direction="TD"`. Keep artwork smaller
+  than the cell so connectors have a clear gutter. Set `cell.curveInset` between zero (default)
+  and half the cell's length along the flow axis to delay the bend.
+- The node receives your record and `let-centre="point"`. Omit `connectorTemplate` for a
+  smooth stroke. For custom links use Angular's `svg:` prefix, `edge.smooth` or `edge.elbow`,
+  marker coordinates `edge.x` and `edge.y`, and `let-link="transition"` for the original link.
+  Links are decorative and run behind nodes, centre to centre. Shortcuts use an outside
+  lane and can overlap one another. This layout targets flat, layered graphs.
+- Wrap the scene in a sized `mr-graph-camera` for pan and zoom. Multiple scenes can share
+  `chart`. Read `chart.layout()` or handle `(settled)` for unscaled dimensions, positions
+  and connectors. Geometry is null during layout or on failure. Structural changes can
+  recreate views. Status and caption updates preserve controls and focus. The host owns
+  selection, controls and accessible descriptions. See the demo at `/tech-tree`.
+
 ### Activity previews
 
 Import `ActivityPreviewsComponent` and `GraphCanvasComponent` in your Angular component.
