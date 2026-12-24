@@ -47,6 +47,18 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'overview' },
     ],
   },
+  {
+    path: 'custom-nodes',
+    loadComponent: () => import('./pages/demo-area.page').then(m => m.DemoAreaPage),
+    data: { areaTitle: 'Custom nodes', tabs: [
+      { path: '/custom-nodes/garden', label: 'Garden' },
+      { path: '/tech-tree', label: 'Technology tree' },
+    ] },
+    children: [
+      { path: 'garden', loadComponent: () => import('./pages/garden/garden.page').then(m => m.GardenPage) },
+      { path: '', pathMatch: 'full', redirectTo: 'garden' },
+    ],
+  },
   { path: 'testing/layout-regression', loadComponent: () => import('./testing/layout-regression.page').then(m => m.LayoutRegressionPage) },
   { path: 'cards', loadComponent: () => import('./pages/cards/cards.page').then(m => m.CardsPage) },
   { path: 'work-e2e', pathMatch: 'full', redirectTo: '/workflows/trip' },

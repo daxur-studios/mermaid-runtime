@@ -87,3 +87,15 @@ Demo page `/system-overview` ([page](../../projects/demo/src/app/pages/system-ov
 **Code-verified.** Library and demo built with existing demo budget and dependency warnings. The strict consumer example and agent sync check passed. 187 library tests passed using system Chrome. One live preview expired during the shared browser run. All 106 passed in isolation with unchanged timeouts.
 
 **Open.** Targets flat graphs with a common cell size. Long links clear intervening nodes but can share the same outside lane. The [interactive controls trial](../plans/01_interactive-e2e-slice.md) and use in a separate application remain open. Reverting this change restores the previous demo and removes the opt-in exports.
+
+## 2026-12-24 · Garden example
+
+**User-reported.** Asked for a nature-inspired custom node example with flowers and vines, plus a video.
+
+**Code-verified.** `/custom-nodes/garden` draws ten flowers as Angular buttons and twelve links as twisted vines sampled along `edge.smooth`. Opening a bud grows its vines. A flower unlocks once all of its incoming vines arrive. Growth keeps all 22 existing elements, checked by the [garden tests](../../e2e/garden.spec.ts). A **Custom nodes** menu now leads to the garden and the technology tree. No library code changed.
+
+**Code-verified.** `(settled)` fires before Angular draws the scene, so an immediate `fitAll()` could measure nothing. The page fits after the next render and the README says so. Phones flow downwards, with the card and camera buttons outside the map.
+
+**Evidence.** Narrated recording with real motion. Run [garden.video.mjs](../../demos/garden.video.mjs) with Stop Motion UI 0.8 or newer. The installed 0.2.0 captures stills only.
+
+**Open.** User review of the artwork. Physical phones untested.

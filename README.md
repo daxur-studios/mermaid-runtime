@@ -235,7 +235,10 @@ export class ProcessComponent {
   `chart`. Read `chart.layout()` or handle `(settled)` for unscaled dimensions, positions
   and connectors. Geometry is null during layout or on failure. Structural changes can
   recreate views. Status and caption updates preserve controls and focus. The host owns
-  selection, controls and accessible descriptions. See the demo at `/tech-tree`.
+  selection, controls and accessible descriptions. `(settled)` fires just before the scene
+  is drawn, so call `fitAll()` from `afterNextRender`. See the demos under **Custom nodes**:
+  a [garden](projects/demo/src/app/pages/garden/garden.page.ts) of flowers and growing vines,
+  and three technology tree themes at `/tech-tree`.
 
 ### Activity previews
 

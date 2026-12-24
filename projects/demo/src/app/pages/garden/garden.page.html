@@ -1,0 +1,96 @@
+<svg class="paints" aria-hidden="true">
+  <defs>
+    @for (flower of flowers; track flower.id) {
+      <radialGradient [attr.id]="'petal-' + flower.id" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="54">
+        <stop offset=".18" [attr.stop-color]="flower.colours[0]" />
+        <stop offset=".72" [attr.stop-color]="flower.colours[1]" />
+      </radialGradient>
+    }
+    <symbol id="garden-leaf" viewBox="0 0 40 24">
+      <path d="M1 12C8 0 26 0 39 12C26 24 8 24 1 12Z" /><path class="vein" d="M2 12H33" />
+    </symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <h1>Garden</h1>
+  <p class="count" aria-live="polite">{{ open().size }} of {{ flowers.length }} in bloom</p>
+  <div class="view">
+    <button type="button" aria-label="Zoom out" (click)="camera.zoomOut()">−</button>
+    <button type="button" aria-label="Zoom in" (click)="camera.zoomIn()">+</button>
+    <button type="button" aria-label="Fit garden" (click)="camera.fitAll()">⤢</button>
+    @let turn = direction() === 'LR' ? 'Switch to top-to-bottom layout' : 'Switch to left-to-right layout';
+    <button type="button" [attr.aria-label]="turn" [title]="turn" (click)="direction.set(direction() === 'LR' ? 'TD' : 'LR')">{{ direction() === 'LR' ? '↓' : '→' }}</button>
+  </div>
+  <div class="actions">
+    <button type="button" class="primary" [disabled]="!nextBud()" (click)="choose(nextBud()!.id)">Open next bud</button>
+    <button type="button" [disabled]="open().size === flowers.length" (click)="openAll()">Open all</button>
+    <button type="button" (click)="replant()">Replant</button>
+  </div>
+</header>
+
+<section class="bed" [mrFlowchart]="nodes()" #chart="mrFlowchart" [transitions]="vines" [cell]="cell"
+  [direction]="direction()" (settled)="fit()" aria-label="Garden map">
+  <svg class="foliage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path class="hill far" d="M0 640Q260 520 560 610T1120 560T1600 620V900H0Z" />
+    <path class="hill" d="M0 760Q340 650 760 740T1600 700V900H0Z" />
+  </svg>
+
+  @if (chart.error(); as error) { <p role="alert">{{ error.message }}</p> }
+
+  <mr-graph-camera #camera controlsPlacement="host">
+    <ng-template #stem let-edge>
+      @let art = vine(edge);
+      <svg:g class="vine" [class.grown]="open().has(edge.from)" [attr.data-from]="edge.from" [attr.data-to]="edge.to">
+        <svg:path class="root" [attr.d]="edge.smooth" />
+        @for (strand of art.strands; track $index) {
+          <svg:path class="strand outline" pathLength="1" [attr.d]="strand" />
+        }
+        @for (strand of art.strands; track $index) {
+          <svg:path class="strand" pathLength="1" [class.back]="$index === 1" [attr.d]="strand" />
+        }
+        @for (leaf of art.leaves; track leaf.at) {
+          <svg:g [attr.transform]="leaf.transform">
+            <svg:use class="leaf" href="#garden-leaf" y="-9" width="30" height="18" [style.--at]="leaf.at" />
+          </svg:g>
+        }
+      </svg:g>
+    </ng-template>
+
+    <ng-template #flower let-f let-centre="point">
+      <button type="button" class="flower" [attr.data-id]="f.id" [attr.data-growth]="f.growth"
+        [attr.aria-pressed]="selectedId() === f.id" [attr.aria-label]="f.title + ', ' + growthNames[f.growth]"
+        (click)="choose(f.id)" (focus)="reveal(centre, $event)">
+        <svg viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle class="halo" r="57" />
+          <g class="seedling">
+            <ellipse cy="10" rx="13" ry="16" />
+            <use href="#garden-leaf" transform="translate(0 -3) rotate(-35)" y="-9" width="26" height="18" />
+            <use href="#garden-leaf" transform="translate(0 -3) rotate(-145)" y="-9" width="26" height="18" />
+          </g>
+          <path class="cup" d="M-17 -4C-21 12 -12 27 0 30C12 27 21 12 17 -4L9 5L0 -9L-9 5Z" />
+          <g class="blossom">
+            <circle class="calyx" r="36" />
+            @for (petal of f.petals; track petal.key) {
+              <g class="petal" [style.--angle]="petal.angle" [style.--size]="petal.scale">
+                <path [attr.d]="petal.path" [attr.fill]="'url(#petal-' + f.id + ')'" />
+                <path class="crease" d="M0 -14V-36" />
+              </g>
+            }
+            <circle class="heart" [attr.r]="f.centre.radius" [attr.fill]="f.centre.colour" />
+            <circle class="pollen" [attr.r]="f.centre.radius * .62" />
+          </g>
+        </svg>
+        <span class="plate"><strong>{{ f.title }}</strong><small>{{ growthNames[f.growth] }}</small></span>
+      </button>
+    </ng-template>
+
+    <mr-flowchart-scene [graph]="chart" [nodeTemplate]="flower" [connectorTemplate]="stem" />
+  </mr-graph-camera>
+
+  <aside class="card" aria-live="polite">
+    <h2>{{ selected().title }}</h2>
+    <p>{{ selected().note }}</p>
+    @if (waitingFor()) { <p class="needs">Open {{ waitingFor() }} first.</p> }
+  </aside>
+</section>

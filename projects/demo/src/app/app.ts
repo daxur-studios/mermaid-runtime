@@ -13,6 +13,7 @@ export class App {
     { path: '/workflows', label: 'Workflow lab' },
     { path: '/graph-interactions', label: 'Graph interactions' },
     { path: '/system-maps', label: 'System maps' },
+    { path: '/custom-nodes', label: 'Custom nodes' },
     { path: '/cards', label: 'Cards & lists' },
   ];
 }

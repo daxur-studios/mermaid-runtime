@@ -105,5 +105,6 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-19 | Migrated the three approved themes to [custom flowchart scenes](09_system-overview-mockup.md#2026-12-19--custom-flowchart-scenes) | 12 matched views, 187 unit and 106 browser checks passed | Review the opt-in API and trial it in a consuming app |
 | 2026-12-24 | User: finished groups turn red when a later step fails; asked for the library to handle it | [Group status now follows inline steps by default](14_group-status.md) | User review of the Stopped run demo, then release |
 | 2026-12-24 | Combined [custom flowchart scenes](09_system-overview-mockup.md#2026-12-19--custom-flowchart-scenes) with main | A consuming app already runs a local build of that branch, so the next release must include it | User approval to land, then release and update the app's dependency |
+| 2026-12-24 | User asked for a flower and vine example of custom nodes | [Garden demo and Custom nodes menu](09_system-overview-mockup.md#2026-12-24--garden-example) | User review of the video, then land with the custom scenes |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
