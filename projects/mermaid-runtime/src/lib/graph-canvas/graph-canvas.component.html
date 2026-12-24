@@ -27,9 +27,14 @@
 
     <mr-graph-banner class="graph-canvas__banner" [message]="bannerMessage()" (activated)="onBannerActivated($event)" />
 
-    @if (runPill(); as pill) {
-      <div class="graph-canvas__run-pill" [class.graph-canvas__run-pill--failed]="pill.state === 'failed'" data-run-pill>{{ pill.label }}</div>
-    }
+    <div class="graph-canvas__top-right">
+      @if (runPill(); as pill) {
+        <div class="graph-canvas__run-pill" [class.graph-canvas__run-pill--failed]="pill.state === 'failed'" data-run-pill>{{ pill.label }}</div>
+      }
+      @if (findVisible()) {
+        <mr-graph-find class="graph-canvas__find" [canvas]="this" [showFailures]="showFailures()" [showSearch]="showSearch()" />
+      }
+    </div>
 
     @if (showBreadcrumb() && breadcrumbPlacement() === 'built-in' && breadcrumb().length > 0) {
       <mr-graph-breadcrumb
@@ -42,7 +47,7 @@
     <!-- Host-supplied viewport overlays (extra controls, minimap, legends). -->
     <ng-content select="[overlay]"></ng-content>
 
-    @if (showMinimap() && minimapPlacement() === 'built-in') {
+    @if (showMinimap() && minimapPlacement() === 'built-in' && minimapFits()) {
       <div class="graph-canvas__minimap-shell">
         <mr-minimap
           class="graph-canvas__minimap"

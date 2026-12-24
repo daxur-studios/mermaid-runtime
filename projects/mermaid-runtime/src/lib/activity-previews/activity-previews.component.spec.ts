@@ -16,7 +16,8 @@ const canvas = {
   cameraControlsPlacement: () => 'built-in',
   showMinimap: () => false,
   direction: () => 'LR',
-} as GraphCanvasComponent;
+  findPlacement: signal('host'),
+} as unknown as GraphCanvasComponent;
 
 type Item = MermaidRuntime.ActivityPreview<string>;
 const first: Item = { id: 'run/a 1', nodeId: 'a', label: 'Alpha', data: 'frame one', size: 'image' };

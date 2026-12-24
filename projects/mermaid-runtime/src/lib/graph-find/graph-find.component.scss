@@ -1,0 +1,156 @@
+:host {
+  --mr-find-surface: var(--mat-sys-surface-container, #1f2229);
+  --mr-find-outline: var(--mat-sys-outline-variant, #3a3f58);
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--mat-sys-on-surface, #e6e8ee);
+  font-size: 0.78rem;
+  // The graph behind the gaps stays draggable.
+  pointer-events: none;
+}
+
+// Built in, the parts share the canvas's corner with the result pill: search on the
+// first row, results of the run below it, clear of the centred banner.
+:host(.graph-canvas__find) {
+  display: contents;
+
+  .mr-graph-find__search {
+    display: flex;
+    flex: 0 0 100%;
+    justify-content: flex-end;
+    order: -1;
+  }
+}
+
+.mr-graph-find__failures {
+  display: inline-flex;
+  align-items: stretch;
+  height: 30px;
+  overflow: hidden;
+  pointer-events: auto;
+  border: 1px solid var(--app-color-fail, #f44336);
+  border-radius: 999px;
+  // The status background can be translucent, so the surface keeps the text readable over steps.
+  background:
+    linear-gradient(var(--app-color-fail-bg, rgba(244, 67, 54, 0.15)) 0 0),
+    var(--mr-find-surface);
+}
+
+.mr-graph-find__failure,
+.mr-graph-find__step {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--app-color-overlay-hover, rgba(255, 255, 255, 0.12));
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+}
+
+.mr-graph-find__failure {
+  padding: 0 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mr-graph-find__step {
+  min-width: 32px;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.mr-graph-find__search {
+  position: relative;
+}
+
+.mr-graph-find__box {
+  box-sizing: border-box;
+  width: 180px;
+  height: 30px;
+  padding: 0 12px;
+  pointer-events: auto;
+  border: 1px solid var(--mr-find-outline);
+  border-radius: 999px;
+  background: var(--mr-find-surface);
+  color: inherit;
+  font: inherit;
+
+  &::placeholder {
+    color: var(--mat-sys-on-surface-variant, #a5adba);
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary, #5b9cf5);
+    outline-offset: 1px;
+  }
+}
+
+.mr-graph-find__results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  box-sizing: border-box;
+  width: min(340px, 82vw);
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  padding: 4px;
+  pointer-events: auto;
+  border: 1px solid var(--mr-find-outline);
+  border-radius: 10px;
+  background: var(--mr-find-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.mr-graph-find__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--app-color-overlay-hover, rgba(255, 255, 255, 0.08));
+  }
+
+  &--active {
+    background: var(--app-color-overlay-selected, rgba(255, 255, 255, 0.14));
+  }
+}
+
+.mr-graph-find__title {
+  overflow-wrap: anywhere;
+}
+
+.mr-graph-find__status,
+.mr-graph-find__where,
+.mr-graph-find__note {
+  color: var(--mat-sys-on-surface-variant, #a5adba);
+  font-size: 0.7rem;
+}
+
+.mr-graph-find__row[data-status='failed'] .mr-graph-find__status {
+  color: var(--app-color-fail, #f44336);
+  font-weight: 600;
+}
+
+.mr-graph-find__where {
+  grid-column: 1 / -1;
+}
+
+.mr-graph-find__note {
+  margin: 0;
+  padding: 7px 10px;
+}

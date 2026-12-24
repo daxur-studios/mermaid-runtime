@@ -20,6 +20,7 @@ Started: 2026-10-05. Purpose: retain compact context, findings, decisions, and e
 | [12 Demo consolidation and narrated walkthrough](12_demo-consolidation-and-walkthrough.md) | Route/E2E inventory, three navigation options, Stop Motion UI setup and walkthrough evidence |
 | [13 Subgraph stacked cards](13_subgraph-stacked-cards.md) | Planning a receding stacked-card outer view for subgraph nodes; option paper plan 18 |
 | [14 Automatic group status](14_group-status.md) | Finished subgraph steps stay green when a later step fails; rule, limits and host impact |
+| [15 Jump to failure and step search](15_find-steps.md) | Buttons that open each failed step and a search over every level; choices, limits and host impact |
 | [ER 019 Runner review](../engineering-records/019_runner-review.md) | Reproductions, test results and [plan 019](../plans/019_runner-review.md) for runner, camera, packaging and demo improvements |
 | [Plan index](../plans/00_index.md) | Proposed sequence of work and acceptance criteria |
 
@@ -106,5 +107,6 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-24 | User: finished groups turn red when a later step fails; asked for the library to handle it | [Group status now follows inline steps by default](14_group-status.md) | User review of the Stopped run demo, then release |
 | 2026-12-24 | Combined [custom flowchart scenes](09_system-overview-mockup.md#2026-12-19--custom-flowchart-scenes) with main | A consuming app already runs a local build of that branch, so the next release must include it | User approval to land, then release and update the app's dependency |
 | 2026-12-24 | User asked for a flower and vine example of custom nodes | [Garden demo and Custom nodes menu](09_system-overview-mockup.md#2026-12-24--garden-example) | User review of the video, then land with the custom scenes |
+| 2026-12-24 | User approved the garden; landed it with the custom scenes, then built jump to failure and search | [Failure buttons on by default, search opt-in](15_find-steps.md) | User review of the video, then keyboard movement and reduced motion |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.

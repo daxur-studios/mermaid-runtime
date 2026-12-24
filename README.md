@@ -8,6 +8,10 @@ Drillable nodes marked `failed` or `undone` now take their status from their inl
 steps show otherwise. Set `[subgraphStatus]="'host'"` to keep the old output. See
 [automatic group status](#automatic-group-status).
 
+A failed step now brings up buttons that open it, and pressing the failed-run banner opens the step.
+The result pill no longer repeats the failure count. Set `[showFailures]="false"` to keep the old
+output. See [jump to failure and search](#jump-to-failure-and-search).
+
 ## Upgrade to 0.3.0
 
 ```bash
@@ -481,6 +485,38 @@ nodes passed to your outputs use the corrected status. Replay always shows the r
 resolver always returns steps from the same run. Cards and previews have no resolver, so there it
 behaves like `'auto'`.
 
+### Jump to failure and search
+
+Both help in long runs, where the step you need is off screen or inside a subgraph.
+
+| Input | Default | What it adds |
+| --- | --- | --- |
+| `[showFailures]` | `true` | Buttons that open and centre each failed step. They appear once a step fails |
+| `[showSearch]` | `false` | A box that finds a step by words in its name, subtitle, type, status, error, id or group |
+| `[findPlacement]` | `'built-in'` | `'host'` hides both, so you can place `<mr-graph-find>` yourself |
+
+Both look at every level of nested steps. The failure buttons go to the innermost failed step, and to
+a parent only when nothing inside it failed. Failures inside a `complete` or `skipped` parent are left
+out, because the parent recovered from them. Showing a step selects it and pauses follow.
+
+To build your own controls, use the canvas directly:
+
+```html
+<mr-graph-canvas #canvas [nodes]="nodes()" findPlacement="host" />
+<mr-graph-find [canvas]="canvas" />
+
+<!-- Or your own buttons and links -->
+<button (click)="canvas.showNextFailure()">{{ canvas.failures().length }} failed</button>
+<button (click)="canvas.revealStep('charge-card', ['checkout'])">Open the payment step</button>
+```
+
+`revealStep(id, path)` opens the drillable steps in `path`, outermost first, then selects and centres
+the step. Without a path it looks at the level on screen. It returns `false` if the step does not exist.
+With `<mr-task-graph #viewer>`, reach the same methods through `viewer.canvas()`.
+
+A `subgraphResolver` is asked for the steps inside a failed node. For other nodes it is used for
+failures only when `[subgraphStatus]` is `'resolved'`. Search always uses it, so keep it quick.
+
 ### `GraphCameraComponent` — generic pan/zoom wrapper
 
 Content-agnostic pan/zoom camera. Not Mermaid-specific — use it to wrap any SVG or DOM content.
@@ -494,6 +530,7 @@ Content-agnostic pan/zoom camera. Not Mermaid-specific — use it to wrap any SV
 | Minimap | `minimapPlacement` | `<mr-minimap>` | `canvas.minimapContentRect()` / `minimapViewportRect()` / `minimapNodes()`, `(jump)="canvas.centerOnPoint($event)"` |
 | Camera controls | `cameraControlsPlacement` | `<mr-graph-camera-controls [canvas]="canvas">` | pass the `#canvas` template ref directly |
 | Breadcrumb | `breadcrumbPlacement` | `<mr-graph-breadcrumb [breadcrumbs]="canvas.breadcrumb()" (depthSelected)="...">` | canvas's `breadcrumb()` signal |
+| Failure buttons and search | `findPlacement` | `<mr-graph-find [canvas]="canvas">` | pass the `#canvas` template ref directly |
 | Inspector | `inspectorPlacement` | `<mr-graph-inspector>` | project into `[detail]` yourself instead of relying on `<mr-task-graph>`'s slot |
 
 `[direction]` (`'TD' | 'LR'`, two-way via `model()`) sets flow direction; `[backgroundEffect]` (`'dots'` default, `'grid' | 'grid-dots' | 'none' | 'custom'`) controls the viewport background. Built-in patterns adapt to zoom: dot or line spacing never drops below 12 px on screen (zoomed out, it switches to every 4th point, with every 4th point slightly brighter), so the canvas never floods. Style it with `--mr-pattern-ink`, `--mr-pattern-opacity`, `--mr-pattern-size` (world px, default 24), `--mr-pattern-dot-radius` and `--mr-pattern-line-width` on `mr-task-graph`; the older `--app-*graph-grid-*` tokens still apply when those are unset; `[mermaidConfig]` lets advanced hosts override the whole Mermaid render config instead of just `[mermaidTheme]`.

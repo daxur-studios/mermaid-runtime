@@ -33,6 +33,12 @@ describe('pickBannerMessage', () => {
     expect(pickBannerMessage(inputs({ run: summary(), runResultVisible: true, outOfView: true }))?.id).toBe('run-complete');
   });
 
+  it('offers to open the failed step only when there is one to open', () => {
+    const failed = { run: summary({ state: 'failed', failed: 1 }), runResultVisible: true };
+    expect(pickBannerMessage(inputs(failed))?.action).toBe('dismiss');
+    expect(pickBannerMessage(inputs({ ...failed, canShowFailure: true }))).toEqual(jasmine.objectContaining({ action: 'show-failure', actionLabel: 'Show failure' }));
+  });
+
   it('ranks the host message above navigation prompts', () => {
     expect(pickBannerMessage(inputs({ hostMessage: { text: 'Deploying' }, outOfView: true }))).toEqual(jasmine.objectContaining({ kind: 'info', text: 'Deploying' }));
   });

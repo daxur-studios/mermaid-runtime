@@ -131,12 +131,24 @@
   max-width: calc(100% - 24px);
 }
 
-// Small result marker that stays after the banner has slid away.
-.graph-canvas__run-pill {
+// Run result, failure buttons and search. Only the controls take clicks, never the gaps.
+.graph-canvas__top-right {
   position: absolute;
   top: 12px;
   right: 12px;
-  z-index: 2;
+  // A long result list may reach the minimap, which sits at 100.
+  z-index: 101;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+// Small result marker that stays after the banner has slid away.
+.graph-canvas__run-pill {
   padding: 3px 10px;
   border: 1px solid var(--app-color-pass, #4caf50);
   border-radius: 999px;
@@ -178,6 +190,11 @@
   z-index: 2;
   max-width: calc(100% - 24px);
 }
+// Leaves the first row to the breadcrumb and the banner.
+@container (max-width: 640px) {
+  .graph-canvas__top-right { top: 52px; }
+}
+
 // A viewer can occupy a narrow panel inside a wide browser window.
 @container (max-width: 900px) {
   .graph-canvas__layout--with-detail {

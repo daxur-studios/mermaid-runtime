@@ -1,0 +1,63 @@
+@if (showFailures() && failureCount() > 0) {
+  <div class="mr-graph-find__failures" role="group" aria-label="Failed steps">
+    @if (failureCount() > 1) {
+      <button type="button" class="mr-graph-find__step" title="Previous failure" aria-label="Previous failure" (click)="canvas().showPreviousFailure()">‹</button>
+    }
+    <button type="button" class="mr-graph-find__failure" title="Show the failed step" (click)="canvas().showFailure()">
+      <span aria-live="polite">{{ failureLabel() }}</span>
+    </button>
+    @if (failureCount() > 1) {
+      <button type="button" class="mr-graph-find__step" title="Next failure" aria-label="Next failure" (click)="canvas().showNextFailure()">›</button>
+    }
+  </div>
+}
+@if (showSearch()) {
+  <div class="mr-graph-find__search">
+    <input
+      #searchBox
+      class="mr-graph-find__box"
+      type="search"
+      role="combobox"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="Find a step"
+      aria-label="Find a step"
+      aria-autocomplete="list"
+      [attr.aria-expanded]="showList()"
+      [attr.aria-controls]="listId"
+      [attr.aria-activedescendant]="showList() && rows().length ? listId + '-' + activeRow() : null"
+      [value]="query()"
+      (input)="onQuery(searchBox.value)"
+      (keydown)="onKeydown($event)"
+      (click)="listOpen.set(true)"
+      (blur)="listOpen.set(false)"
+    />
+    <!-- Pressing inside the list must not blur the box, which would close it before the click. -->
+    <div class="mr-graph-find__results" [hidden]="!showList()" (mousedown)="$event.preventDefault()">
+      <div #resultList [id]="listId" role="listbox" aria-label="Matching steps">
+        @for (row of rows(); track row.key; let index = $index) {
+          <div
+            class="mr-graph-find__row"
+            role="option"
+            [id]="listId + '-' + index"
+            [class.mr-graph-find__row--active]="index === activeRow()"
+            [attr.aria-selected]="index === activeRow()"
+            [attr.data-status]="row.step.node.status"
+            (click)="choose(row)"
+          >
+            <span class="mr-graph-find__title">{{ row.step.node.title }}</span>
+            <span class="mr-graph-find__status">{{ row.step.node.status }}</span>
+            @if (row.where) {
+              <span class="mr-graph-find__where">{{ row.where }}</span>
+            }
+          </div>
+        }
+      </div>
+      @if (rows().length === 0) {
+        <p class="mr-graph-find__note" role="status">No matching steps</p>
+      } @else if (hiddenCount() > 0) {
+        <p class="mr-graph-find__note">{{ hiddenCount() }} more. Type more to narrow it down.</p>
+      }
+    </div>
+  </div>
+}

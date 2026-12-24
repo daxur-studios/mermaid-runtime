@@ -16,6 +16,53 @@ describe('GraphCanvasComponent run and navigation state', () => {
     return { fixture, canvas, update };
   }
 
+  it('reveals a nested step with the events a person would cause, and pauses follow', () => {
+    const { fixture, canvas, update } = createCanvas();
+    fixture.componentRef.setInput('followExecution', true);
+    const inner: MermaidRuntime.Node = { id: 'pay', title: 'Pay', status: 'failed' };
+    update([
+      { id: 'trip', title: 'Trip', status: 'failed', subgraph: { nodes: [{ id: 'log', title: 'Log', status: 'complete' }, inner] } },
+      { id: 'done', title: 'Done', status: 'undone' },
+    ]);
+    const events: string[] = [];
+    canvas.graphPathChange.subscribe((path) => events.push(`path ${path.join('/')}`));
+    canvas.nodeSelected.subscribe((id) => events.push(`selected ${id}`));
+
+    expect(canvas.revealStep('missing')).toBeFalse();
+    expect(canvas.revealStep('pay', ['nowhere'])).toBeFalse();
+    expect(events).toEqual([]);
+    expect(canvas.failureIndex()).toBe(-1);
+    expect(canvas.showNextFailure()).toBeTrue();
+    expect(events).toEqual(['path trip', 'selected pay']);
+    expect(canvas.selectedNode()?.id).toBe('pay');
+    expect(canvas.failureIndex()).toBe(0);
+    expect(canvas['bannerMessage']()?.id).toBe('recenter-running');
+
+    // The host echoes the path back, as a routed app does.
+    fixture.componentRef.setInput('path', ['trip']);
+    fixture.detectChanges();
+    expect(canvas.selectedNode()?.id).toBe('pay');
+    expect(canvas.revealStep('log')).toBeTrue();
+    expect(events).toEqual(['path trip', 'selected pay', 'selected log']);
+  });
+
+  it('lists failures from a resolver only for a failed step, and none during replay', () => {
+    const { fixture, canvas, update } = createCanvas();
+    const child: MermaidRuntime.Graph = { nodes: [{ id: 'inner', title: 'Inner', status: 'failed' }] };
+    fixture.componentRef.setInput('subgraphResolver', (node: MermaidRuntime.Node) => node.id === 'a' ? child : null);
+    const failed = () => canvas.failures().map(({ path, node }) => [...path, node.id].join('/'));
+    update([{ id: 'a', title: 'A', status: 'running' }]);
+    expect(failed()).withContext('may be an earlier run').toEqual([]);
+    fixture.componentRef.setInput('subgraphStatus', 'resolved');
+    expect(failed()).toEqual(['a/inner']);
+    fixture.componentRef.setInput('subgraphStatus', 'auto');
+    update([{ id: 'a', title: 'A', status: 'failed' }]);
+    expect(failed()).toEqual(['a/inner']);
+    expect(canvas.searchSteps('inner').map(({ path }) => path)).toEqual([['a']]);
+    update([{ id: 'a', title: 'A', status: 'failed' }], true);
+    expect(failed()).toEqual([]);
+  });
+
   it('settles empty levels, renders late data and removes the old SVG when emptied again', async () => {
     const { fixture, canvas, update } = createCanvas();
     const render = async (nodes: MermaidRuntime.Node[]) => {

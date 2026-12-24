@@ -214,6 +214,15 @@ export class TaskGraphComponent {
    */
   readonly cameraControlsPlacement = input<'built-in' | 'host'>('built-in');
 
+  /** Whether a failed step brings up buttons that open and centre it. Default true. */
+  readonly showFailures = input<boolean>(true);
+
+  /** Whether to show a box that finds a step by its name or details, at any depth. Default false. */
+  readonly showSearch = input<boolean>(false);
+
+  /** Whether the failure buttons and search render built-in, or are left to a host's own `<mr-graph-find>`. */
+  readonly findPlacement = input<'built-in' | 'host'>('built-in');
+
   /**
    * Whether the selected-node inspector renders built-in (projected into the canvas's
    * `[detail]` side column), or is suppressed so a host can render its own `<mr-graph-inspector>`

@@ -21,6 +21,8 @@ import { buildGroupWrapLinks, chooseGroupsPerLine, computeGroupChainLevels, conn
 import { routeGroupCrossings, type GroupCrossingPlan } from "./group-edge-routing.utils";
 import { createMermaidRenderSandbox, ensureMermaidTemporaryRenderIsolation } from "../mermaid-render-sandbox";
 import { GraphBannerComponent } from "../graph-banner/graph-banner.component";
+import { GraphFindComponent } from "../graph-find/graph-find.component";
+import { buildStepKey, collectSteps, findFailedSteps, searchSteps, type StepLocation } from "../graph-find/step-search.utils";
 import { pickBannerMessage, type BannerMessage, type HostBannerMessage } from "../graph-banner/banner-message.utils";
 import { isGraphOutOfView } from "../graph-camera/camera-visibility.utils";
 import { computeFarLayout } from "./far-layout.utils";
@@ -338,6 +340,21 @@ const NODE_ICON_KEY_ATTRIBUTE = "mrIcon";
 const FOLLOW_MAX_ZOOM = 1.4;
 
 /**
+ * Closest zoom when showing one chosen step.
+ *
+ * VALUE: Natural size keeps the text readable and leaves the steps around it in view.
+ */
+const REVEAL_MAX_ZOOM = 1;
+
+/**
+ * A view smaller than both of these drops the minimap while the failure buttons or search show.
+ *
+ * VALUE: On a phone the minimap would cover the buttons. The width is where the buttons
+ * move to their own rows, and the height fits those rows, the minimap and the camera controls.
+ */
+const MINIMAP_WITH_FIND_MIN_PX = { width: 640, height: 310 };
+
+/**
  * How far (px) the pointer may travel between press and release and still count
  * as a click.
  *
@@ -351,7 +368,7 @@ const CLICK_MAX_TRAVEL_PX = 5;
  * Elements a background click must ignore, because they are controls or node
  * links rather than empty graph space.
  */
-const BACKGROUND_CLICK_IGNORE_SELECTOR = "a, button, input, select, textarea, mr-minimap, mr-graph-banner, .graph-canvas__run-pill";
+const BACKGROUND_CLICK_IGNORE_SELECTOR = "a, button, input, select, textarea, mr-minimap, mr-graph-banner, mr-graph-find, .graph-canvas__run-pill";
 
 /**
  * How long (ms) the "run complete" or "run failed" banner stays before it slides away.
@@ -602,7 +619,7 @@ const GRAPH_EDGE_ID_TO_INDEX = 2;
     "[attr.data-render-message]": "renderStatus().message ?? null",
     "[attr.data-zoom-band]": "zoomBand()",
   },
-  imports: [CommonModule, GraphCameraComponent, MinimapComponent, GraphBreadcrumbComponent, GraphBannerComponent],
+  imports: [CommonModule, GraphCameraComponent, MinimapComponent, GraphBreadcrumbComponent, GraphBannerComponent, GraphFindComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GraphCanvasComponent implements AfterViewInit {
@@ -837,6 +854,20 @@ export class GraphCanvasComponent implements AfterViewInit {
    * chrome that a host may need to relocate to avoid colliding with a relocated minimap.
    */
   readonly cameraControlsPlacement = input<"built-in" | "host">("built-in");
+
+  /**
+   * Whether a failed step brings up buttons that open and centre it. Default true.
+   *
+   * VALUE: Takes the viewer to the innermost failed step, however deep it is. Set
+   * false to keep the older, plain result banner and pill.
+   */
+  readonly showFailures = input<boolean>(true);
+
+  /** Whether to show a box that finds a step by its name or details, at any depth. Default false. */
+  readonly showSearch = input<boolean>(false);
+
+  /** Whether the failure buttons and search render built-in, or are left to a host's own `<mr-graph-find>`. */
+  readonly findPlacement = input<"built-in" | "host">("built-in");
 
   /**
    * Whether a host has projected `[detail]` chrome — toggles the side column.
@@ -1203,6 +1234,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       hostMessage: this.banner(),
       outOfView: this.outOfViewPrompt(),
       followPaused: this.followExecution() && this.followPaused(),
+      canShowFailure: this.showFailures() && this.failures().length > 0,
     }) ?? this.parallelHint(),
   );
 
@@ -1212,9 +1244,50 @@ export class GraphCanvasComponent implements AfterViewInit {
     const summary = this.runSummary();
     if (summary.state !== "complete" && summary.state !== "failed") return null;
     const time = formatDurationMs(summary.durationMs);
-    const label = summary.state === "failed" ? `Failed · ${summary.failed} failed` : `Complete · ${summary.complete}/${summary.total}`;
+    // The failure buttons count steps inside subgraphs, which this top-level count would contradict.
+    const failedLabel = this.showFailures() ? "Failed" : `Failed · ${summary.failed} failed`;
+    const label = summary.state === "failed" ? failedLabel : `Complete · ${summary.complete}/${summary.total}`;
     return { state: summary.state, label: time ? `${label} · ${time}` : label };
   });
+
+  /**
+   * The innermost failed steps at every level, in the graph's own order.
+   *
+   * VALUE: Empty during replay, where a step fails and recovers as the time moves.
+   */
+  readonly failures = computed<StepLocation[]>(() => {
+    if (this.replayActive()) return [];
+    // A resolver may describe another run unless the host says otherwise, so ask it only
+    // about steps that did fail.
+    const trustResolver = this.subgraphStatus() === "resolved";
+    return findFailedSteps(this.rootGraph(), (node) =>
+      trustResolver || node.status === "failed" ? this.resolveSubgraph(node) : node.subgraph);
+  });
+
+  /** Key of the failure shown last. Later steps can fail without losing the viewer's place. */
+  private readonly shownFailureKey = signal<string | null>(null);
+
+  /** Position in {@link failures} of the one shown last, or -1 before any has been shown. */
+  readonly failureIndex = computed(() => {
+    const key = this.shownFailureKey();
+    return this.failures().findIndex(({ path, node }) => buildStepKey(path, node.id) === key);
+  });
+
+  /** The built-in failure buttons or search box are on screen. */
+  protected readonly findVisible = computed(() =>
+    this.findPlacement() === "built-in" && (this.showSearch() || (this.showFailures() && this.failures().length > 0)));
+
+  /** False when the failure buttons or search need the corner of a view too small for the minimap as well. */
+  protected readonly minimapFits = computed(() => {
+    const { width, height } = this.viewportSize();
+    return !this.findVisible() || width === 0 || width >= MINIMAP_WITH_FIND_MIN_PX.width || height >= MINIMAP_WITH_FIND_MIN_PX.height;
+  });
+
+  /** Every step at every level. Read only while someone searches. */
+  private readonly allSteps = computed(() => collectSteps(this.rootGraph(), (node) => this.resolveSubgraph(node)));
+
+  /** A step to centre as soon as its level has been drawn. */
+  private pendingReveal: { level: string; nodeId: string } | null = null;
 
   private previousRunState: RunState | null = null;
   private liveTimeTimer: ReturnType<typeof setInterval> | null = null;
@@ -2102,7 +2175,9 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.updateMinimap();
     const level = { path: this.levelPath(), source: this.mermaidSource() };
     this.displayedLevel = level;
-    if (this.followActive() && this.activeFocusId()) {
+    if (this.framePendingReveal({ animate: false })) {
+      // The viewer asked for this step, so it outranks the overview and a remembered view.
+    } else if (this.followActive() && this.activeFocusId()) {
       this.frameActiveNode({ animate: false });
     } else {
       this.cameraRef().fitAll({ animate: false });
@@ -2331,6 +2406,75 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.cameraRef().reset();
   }
 
+  /**
+   * Opens the level a step is on, selects it and centres it.
+   *
+   * PURPOSE: One call for a failure button, a search result or a host's own link.
+   *
+   * VALUE: `path` lists the drillable steps to open, outermost first, and defaults to
+   * the level on screen. Emits the same navigation and `nodeSelected` events as a
+   * person would, and pauses follow so the camera stays. Returns false, and changes
+   * nothing, when the step does not exist.
+   */
+  revealStep(nodeId: string, path?: readonly string[]): boolean {
+    const current = this.graphStack();
+    const target = path ?? current.map((frame) => frame.nodeId);
+    const { frames, nodes } = this.resolveLevel(target);
+    if (frames.length !== target.length || !nodes.some((node) => node.id === nodeId)) return false;
+
+    if (this.followExecution()) this.followPaused.set(true);
+    const sameLevel = frames.length === current.length && frames.every((frame, index) => frame.nodeId === current[index].nodeId);
+    if (!sameLevel) {
+      this.graphStack.set(frames);
+      this.onNavigated(frames, frames.length >= current.length ? "enter" : "leave");
+    }
+    this.internalContextMenuTarget.set(null);
+    this.internalSelectedNodeId.set(nodeId);
+    this.nodeSelected.emit(nodeId);
+    this.pendingReveal = { level: this.levelPath(), nodeId };
+    if (this.displayedLevel?.path === this.levelPath()) this.framePendingReveal();
+    return true;
+  }
+
+  /** Finds steps at every level by words in their name, status, type, error or group. Best matches first. */
+  searchSteps(query: string): StepLocation[] {
+    return query.trim() ? searchSteps(this.allSteps(), query) : [];
+  }
+
+  /** Shows the failure shown last, or the first one. Returns false when nothing failed. */
+  showFailure(): boolean {
+    return this.revealFailure(Math.max(0, this.failureIndex()));
+  }
+
+  /** Shows the next failure, going back to the first after the last. */
+  showNextFailure(): boolean {
+    return this.revealFailure(this.failureIndex() + 1);
+  }
+
+  /** Shows the failure before the current one, going to the last from the first. */
+  showPreviousFailure(): boolean {
+    return this.revealFailure(this.failureIndex() < 0 ? -1 : this.failureIndex() - 1);
+  }
+
+  private revealFailure(index: number): boolean {
+    const failures = this.failures();
+    const failure = failures[(index + failures.length) % failures.length];
+    if (!failure) return false;
+    this.shownFailureKey.set(buildStepKey(failure.path, failure.node.id));
+    return this.revealStep(failure.node.id, failure.path);
+  }
+
+  /** Centres the waiting step if its level is the one on screen. Each request is used once. */
+  private framePendingReveal(options?: { animate?: boolean }): boolean {
+    const reveal = this.pendingReveal;
+    this.pendingReveal = null;
+    if (!reveal || reveal.level !== this.levelPath()) return false;
+    const element = this.findNodeElement(reveal.nodeId);
+    if (!element) return false;
+    this.cameraRef().frameElements([element], { maxScale: REVEAL_MAX_ZOOM, animate: options?.animate });
+    return true;
+  }
+
   /** Capture the manual view for a host bookmark. Null means fit or automatic follow. */
   readView(): MermaidRuntime.GraphView | null {
     return !this.displayedLevel || (this.followActive() && this.activeFocusId()) ? null : this.cameraRef().readView();
@@ -2382,6 +2526,10 @@ export class GraphCanvasComponent implements AfterViewInit {
     if (message.id === "parallel-running") this.otherRunning.set(0);
     else if (message.action === "fit") this.fitAll();
     else if (message.action === "resume-follow") this.resumeFollow();
+    else if (message.action === "show-failure") {
+      this.runResultVisible.set(false);
+      this.showFailure();
+    }
     else this.runResultVisible.set(false);
   }
 
@@ -3458,6 +3606,7 @@ export class GraphCanvasComponent implements AfterViewInit {
     this.internalSelectedNodeId.set(null);
     this.internalContextMenuTarget.set(null);
     this.pendingHostPath = null;
+    this.pendingReveal = null;
     const top = stack[stack.length - 1] ?? null;
     const path = stack.map((frame) => frame.nodeId);
     const event: SubgraphNavEvent = {
@@ -3468,6 +3617,20 @@ export class GraphCanvasComponent implements AfterViewInit {
     if (direction === "enter") this.subgraphEntered.emit(event);
     else this.subgraphLeft.emit(event);
     this.graphPathChange.emit(path);
+  }
+
+  /** Follows a path as far as its subgraphs exist, giving the frames and the steps at the end. */
+  private resolveLevel(path: readonly string[]): { frames: GraphFrame[]; nodes: readonly MermaidRuntime.Node[] } {
+    const frames: GraphFrame[] = [];
+    let nodes: readonly MermaidRuntime.Node[] = this.nodes();
+    for (const nodeId of path) {
+      const node = nodes.find((candidate) => candidate.id === nodeId);
+      const graph = node && this.resolveSubgraph(node);
+      if (!graph) break;
+      frames.push({ nodeId, label: node.subgraphLabel ?? node.title });
+      nodes = graph.nodes;
+    }
+    return { frames, nodes };
   }
 
   private lastHostPath: readonly string[] | null = null;
@@ -3483,16 +3646,7 @@ export class GraphCanvasComponent implements AfterViewInit {
       this.lastHostPath = path;
     }
     const desired = this.pendingHostPath ?? current.map(frame => frame.nodeId);
-    const frames: GraphFrame[] = [];
-    let nodes = this.nodes();
-    for (const nodeId of desired) {
-      const node = nodes.find((candidate) => candidate.id === nodeId);
-      if (!node) break;
-      const graph = this.resolveSubgraph(node);
-      if (!graph) break;
-      frames.push({ nodeId, label: node.subgraphLabel ?? node.title });
-      nodes = graph.nodes;
-    }
+    const { frames, nodes } = this.resolveLevel(desired);
     if (frames.length === desired.length) this.pendingHostPath = null;
     const selected = untracked(this.internalSelectedNodeId);
     const target = untracked(this.internalContextMenuTarget);

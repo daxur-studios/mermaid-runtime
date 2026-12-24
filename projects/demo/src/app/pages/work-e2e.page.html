@@ -85,7 +85,7 @@
     [nodes]="graph().nodes" [transitions]="graph().transitions ?? null" [groups]="graph().groups ?? null"
     [groupFlow]="settings().groupFlow" [decorations]="decorations()" [nodeKinds]="nodeKinds()" [showTimes]="settings().times" [direction]="settings().direction" (directionChange)="controls.direction.setValue($event)" [path]="path()" [viewKey]="viewKey()" (graphPathChange)="onPathChange($event)" (renderSettled)="restoreBookmark(canvas)"
     [selectedNodeId]="selected()" (nodeSelected)="selected.set($event); layer.select(previewId($event)); canvas.closeContextMenu()" (selectionCleared)="selected.set(null)"
-    (nodeContextMenu)="openMenu($event)" [showDetail]="settings().inspector" [showMinimap]="settings().minimap"
+    (nodeContextMenu)="openMenu($event)" [showDetail]="settings().inspector" [showMinimap]="settings().minimap" [showSearch]="true"
     [followExecution]="settings().follow" [followParallel]="true" [activityPulses]="settings().motion" [showSubgraphPreview]="false"
     [rootLabel]="source() === 'random' ? 'Random graph' : 'Trip creation'" (keydown.escape)="canvas.closeContextMenu()">
     <mr-activity-previews #layer overlay overflow="subset" [reserved]="reserved()" [canvas]="canvas" [items]="floating() ? previews() : []"

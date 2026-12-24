@@ -5,6 +5,8 @@ export { ActivityPreviewsComponent } from './lib/activity-previews/activity-prev
 export { MediaPreviewComponent } from './lib/media-preview/media-preview.component';
 export * from './lib/graph-canvas/graph-canvas.component';
 export * from './lib/graph-breadcrumb/graph-breadcrumb.component';
+export { GraphFindComponent } from './lib/graph-find/graph-find.component';
+export type { StepLocation } from './lib/graph-find/step-search.utils';
 export * from './lib/graph-inspector/graph-inspector.component';
 export * from './lib/graph-camera/graph-camera.component';
 export * from './lib/task-graph-model';

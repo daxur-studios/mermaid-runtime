@@ -14,6 +14,9 @@ const TOP_CHROME = 44;
 const BANNER_HALF_WIDTH = 174;
 const CONTROLS = { width: 236, height: 54 };
 const MAP = { width: 188, height: 176 };
+/** The search box alone, and with the run result and failure buttons on the row below. */
+const SEARCH = { width: 204, height: TOP_CHROME };
+const FAILURES = { width: 330, height: 84 };
 /** Let a wheel burst or camera animation finish before splitting a combined card. */
 const IDLE_MS = 200;
 /** Scope tab and panel relationships to this viewer, independent of user-supplied identifiers. */
@@ -118,6 +121,11 @@ export class ActivityPreviewsComponent<T = unknown> {
     }
     if (canvas.showMinimap() && canvas.minimapPlacement() === 'built-in') {
       obstacles.push({ x: area.width - MAP.width, y: area.height - MAP.height, ...MAP });
+    }
+    if (canvas.findPlacement() === 'built-in') {
+      const failed = canvas.showFailures() && canvas.failures().length > 0;
+      const size = failed ? FAILURES : canvas.showSearch() ? SEARCH : null;
+      if (size) obstacles.push({ x: area.width - size.width, y: 0, ...size });
     }
     const trail = this.trail();
     if (trail) obstacles.push(trail);

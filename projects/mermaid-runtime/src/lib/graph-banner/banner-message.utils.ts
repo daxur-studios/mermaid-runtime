@@ -12,9 +12,10 @@ export type BannerKind = "info" | "success" | "failure";
  * What the banner's button does when pressed.
  *
  * VALUE: `fit` brings the whole graph back into view, `resume-follow` goes back to
- * the running steps, and `dismiss` just hides a run result.
+ * the running steps, `show-failure` opens the first failed step, and `dismiss` just
+ * hides a run result.
  */
-export type BannerAction = "fit" | "resume-follow" | "dismiss";
+export type BannerAction = "fit" | "resume-follow" | "show-failure" | "dismiss";
 
 /**
  * One message for the banner at the top centre of the canvas.
@@ -62,6 +63,8 @@ export interface BannerInputs {
   outOfView: boolean;
   /** Follow-running is on but the viewer moved the camera. */
   followPaused: boolean;
+  /** The banner of a failed run may offer to open the failed step. */
+  canShowFailure?: boolean;
 }
 
 /**
@@ -74,7 +77,10 @@ export interface BannerInputs {
  */
 export function pickBannerMessage(inputs: BannerInputs): BannerMessage | null {
   const { run, runResultVisible, hostMessage, outOfView, followPaused } = inputs;
-  if (runResultVisible && run.state === "failed") return { id: "run-failed", kind: "failure", text: describeRunResult(run), action: "dismiss" };
+  if (runResultVisible && run.state === "failed") {
+    const result = { id: "run-failed", kind: "failure", text: describeRunResult(run) } as const;
+    return inputs.canShowFailure ? { ...result, actionLabel: "Show failure", action: "show-failure" } : { ...result, action: "dismiss" };
+  }
   if (runResultVisible && run.state === "complete") return { id: "run-complete", kind: "success", text: describeRunResult(run), action: "dismiss" };
   if (hostMessage) return { id: `host:${hostMessage.text}`, kind: hostMessage.kind ?? "info", text: hostMessage.text, action: "dismiss" };
   if (outOfView) return { id: "back-to-graph", kind: "info", text: "The graph is out of view", actionLabel: "Back to graph", action: "fit" };

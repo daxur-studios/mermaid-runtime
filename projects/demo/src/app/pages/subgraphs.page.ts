@@ -4,7 +4,7 @@ import { buildSubflowNode } from '../work-demo-data';
 import { MermaidRuntime, TaskGraphComponent } from '@daxur-studios/mermaid-runtime';
 import { nestedGroups, nestedNodes, nestedTransitions } from '../demo-data';
 
-type SubgraphScenario = 'stacked' | 'publishing' | 'progress' | 'stopped';
+type SubgraphScenario = 'stacked' | 'publishing' | 'progress' | 'stopped' | 'failures';
 type ProgressSample = 'overall' | 'sql' | 'parallel' | 'last' | 'finished';
 
 /** Shareable host themes for comparing the same running and completed steps. */
@@ -139,6 +139,43 @@ const STOPPED_RUN: MermaidRuntime.Graph = {
   ],
 };
 
+/** Names one step of the failing release, with its outcome and an optional reason. */
+type ReleaseStep = [title: string, status: MermaidRuntime.NodeStatus, error?: string];
+
+/** Builds a chain of steps that a parent opens. */
+function buildReleaseChain(id: string, steps: readonly ReleaseStep[]): MermaidRuntime.Graph {
+  const nodes = steps.map(([title, status, error], index): MermaidRuntime.Node => ({ id: `${id}-${index}`, title, status, error }));
+  return { nodes, transitions: nodes.slice(1).map((node, index) => ({ from: nodes[index].id, to: node.id })) };
+}
+
+/** Three failures at three depths, so the failure buttons have somewhere to go. */
+const FAILED_RUN: MermaidRuntime.Graph = (() => {
+  const card = buildReleaseChain('card', [
+    ['Create test card', 'complete'], ['Charge the card', 'failed', 'Payment service timed out after 30 s'], ['Refund the card', 'undone']]);
+  const checkout = buildReleaseChain('checkout', [
+    ['Add items to basket', 'complete'], ['Enter address', 'complete'], ['Pay by card', 'failed'], ['Show receipt', 'undone']]);
+  checkout.nodes[2] = { ...checkout.nodes[2], subgraph: card };
+  const reports = buildReleaseChain('reports', [
+    ['Load sample orders', 'complete'], ['Compare totals', 'failed', 'Expected 42 orders, found 41'], ['Export report', 'undone']]);
+  return {
+    nodes: [
+      { id: 'build', title: 'Build release', status: 'complete' },
+      { id: 'database', title: 'Prepare database', status: 'complete',
+        subgraph: buildReleaseChain('database', [['Create schema', 'complete'], ['Seed sample orders', 'complete'], ['Check row counts', 'complete']]) },
+      { id: 'checkout', title: 'Check checkout', status: 'failed', subgraph: checkout },
+      { id: 'reports', title: 'Check reports', status: 'failed', subgraph: reports },
+      { id: 'notify', title: 'Send summary', status: 'failed', error: 'No recipients configured' },
+    ],
+    transitions: [
+      { from: 'build', to: 'database' },
+      { from: 'database', to: 'checkout' },
+      { from: 'database', to: 'reports' },
+      { from: 'checkout', to: 'notify' },
+      { from: 'reports', to: 'notify' },
+    ],
+  };
+})();
+
 /**
  * Interactive subgraphs & groups showcase, including the 3D stacked-cards view
  * for 2-, 4-, 10-, and 50-step subgraphs with live back-to-front step propagation.
@@ -153,7 +190,7 @@ const STOPPED_RUN: MermaidRuntime.Graph = {
 export class SubgraphsPage {
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly scenario = signal<SubgraphScenario>(
-    (['progress', 'stopped'] as const).find(name => name === this.query.get('scenario')) ?? 'stacked',
+    (['progress', 'stopped', 'failures'] as const).find(name => name === this.query.get('scenario')) ?? 'stacked',
   );
   protected readonly progressSample = signal<ProgressSample>('parallel');
   protected readonly progressStyles = PROGRESS_STYLES;
@@ -177,6 +214,8 @@ export class SubgraphsPage {
         return { nodes: [buildProgressSample(this.progressSample())], transitions: [] };
       case 'stopped':
         return STOPPED_RUN;
+      case 'failures':
+        return FAILED_RUN;
       case 'stacked':
         return { nodes: buildStackedShowcaseNodes(this.stepTick()), transitions: STACKED_SHOWCASE_TRANSITIONS };
       case 'publishing':
@@ -189,6 +228,7 @@ export class SubgraphsPage {
     publishing: 'Publishing workflow',
     progress: 'Child progress',
     stopped: 'Stopped run',
+    failures: 'Release checks',
   })[this.scenario()]);
 
   protected onScenarioChange(event: Event): void {
