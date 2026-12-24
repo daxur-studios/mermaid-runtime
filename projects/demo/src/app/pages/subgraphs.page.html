@@ -5,6 +5,8 @@
         <h1>Subgraphs &amp; groups</h1>
         @if (scenario() === 'progress') {
           <p>{{ graph().nodes[0].detail }} Double-click Sync order to inspect the steps.</p>
+        } @else if (scenario() === 'stopped') {
+          <p>Only Verify order failed. The host marked both groups failed too, although all their steps finished.</p>
         } @else {
           <p>Double-click any drillable node to open its child graph, or step through the stacked cards to watch child status propagate back-to-front.</p>
         }
@@ -16,8 +18,15 @@
             <option value="stacked">Stacked cards (2 / 4 / 10 / 50 steps)</option>
             <option value="progress">Child progress</option>
             <option value="publishing">Publishing workflow</option>
+            <option value="stopped">Stopped run</option>
           </select>
         </label>
+        @if (scenario() === 'stopped') {
+          <label class="control control--check">
+            <input #automaticToggle type="checkbox" [checked]="automaticStatus()" (change)="automaticStatus.set(automaticToggle.checked)" />
+            <span>Automatic group status</span>
+          </label>
+        }
         @if (scenario() === 'progress') {
           <div role="group" aria-label="Progress rings" class="samples">
             <button class="btn" type="button" [attr.aria-pressed]="progressSample() === 'overall'" (click)="progressSample.set('overall')">Overall only</button>
@@ -80,6 +89,7 @@
       [followExecution]="follow()"
       [followParallel]="true"
       [showSubgraphStack]="showSubgraphStack()"
+      [subgraphStatus]="automaticStatus() ? 'auto' : 'host'"
       [showSubgraphPreview]="showSubgraphPreview()"
       [(direction)]="direction"
       [mermaidTheme]="theme()"

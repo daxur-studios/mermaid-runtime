@@ -194,6 +194,14 @@ export class TaskGraphComponent {
    */
   readonly showSubgraphStack = input<boolean>(true);
 
+  /**
+   * Whether a drillable node's status is corrected from its own steps. Default `'auto'`.
+   *
+   * VALUE: A finished group stays green when a later step fails, even if the host marks it
+   * failed. Replay always shows the recorded status. See {@link MermaidRuntime.SubgraphStatusMode}.
+   */
+  readonly subgraphStatus = input<MermaidRuntime.SubgraphStatusMode>('auto');
+
   /** Whether to render the corner minimap overlay. */
   readonly showMinimap = input<boolean>(true);
 

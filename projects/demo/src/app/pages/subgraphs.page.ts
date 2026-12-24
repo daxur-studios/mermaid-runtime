@@ -4,7 +4,7 @@ import { buildSubflowNode } from '../work-demo-data';
 import { MermaidRuntime, TaskGraphComponent } from '@daxur-studios/mermaid-runtime';
 import { nestedGroups, nestedNodes, nestedTransitions } from '../demo-data';
 
-type SubgraphScenario = 'stacked' | 'publishing' | 'progress';
+type SubgraphScenario = 'stacked' | 'publishing' | 'progress' | 'stopped';
 type ProgressSample = 'overall' | 'sql' | 'parallel' | 'last' | 'finished';
 
 /** Shareable host themes for comparing the same running and completed steps. */
@@ -114,6 +114,31 @@ const STACKED_SHOWCASE_TRANSITIONS: MermaidRuntime.Transition[] = [
   { from: 'sg-50', to: 'finish' },
 ];
 
+/** A finished group that the host still marks failed, as many runners do when a run stops. */
+function buildStoppedGroup(id: string, title: string, stepTitles: string[]): MermaidRuntime.Node {
+  return {
+    id, title, status: 'failed',
+    subgraph: { nodes: stepTitles.map((step, index) => ({ id: `${id}-${index}`, title: step, status: 'complete' })) },
+  };
+}
+
+/** A run stopped by one failed check, after both groups finished. */
+const STOPPED_RUN: MermaidRuntime.Graph = {
+  nodes: [
+    buildStoppedGroup('prepare', 'Prepare data', ['Create order', 'Add items', 'Approve order']),
+    { id: 'build', title: 'Build release', status: 'complete' },
+    buildStoppedGroup('deploy', 'Deploy services', ['Deploy API', 'Deploy worker', 'Warm cache', 'Check health']),
+    { id: 'verify', title: 'Verify order', status: 'failed', error: 'Order total did not match' },
+    { id: 'publish', title: 'Publish report', status: 'undone' },
+  ],
+  transitions: [
+    { from: 'prepare', to: 'build' },
+    { from: 'build', to: 'deploy' },
+    { from: 'deploy', to: 'verify' },
+    { from: 'verify', to: 'publish' },
+  ],
+};
+
 /**
  * Interactive subgraphs & groups showcase, including the 3D stacked-cards view
  * for 2-, 4-, 10-, and 50-step subgraphs with live back-to-front step propagation.
@@ -128,7 +153,7 @@ const STACKED_SHOWCASE_TRANSITIONS: MermaidRuntime.Transition[] = [
 export class SubgraphsPage {
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly scenario = signal<SubgraphScenario>(
-    this.query.get('scenario') === 'progress' ? 'progress' : 'stacked',
+    (['progress', 'stopped'] as const).find(name => name === this.query.get('scenario')) ?? 'stacked',
   );
   protected readonly progressSample = signal<ProgressSample>('parallel');
   protected readonly progressStyles = PROGRESS_STYLES;
@@ -139,6 +164,7 @@ export class SubgraphsPage {
     this.scenario() === 'progress' && !!this.graph().nodes[0]?.activeChildNodeProgresses?.length,
   );
   protected readonly follow = signal(false);
+  protected readonly automaticStatus = signal(true);
   protected readonly showSubgraphStack = signal(true);
   protected readonly showSubgraphPreview = signal(false);
   protected readonly direction = signal<'TD' | 'LR'>('TD');
@@ -149,6 +175,8 @@ export class SubgraphsPage {
     switch (this.scenario()) {
       case 'progress':
         return { nodes: [buildProgressSample(this.progressSample())], transitions: [] };
+      case 'stopped':
+        return STOPPED_RUN;
       case 'stacked':
         return { nodes: buildStackedShowcaseNodes(this.stepTick()), transitions: STACKED_SHOWCASE_TRANSITIONS };
       case 'publishing':
@@ -160,6 +188,7 @@ export class SubgraphsPage {
     stacked: 'Stacked subgraphs',
     publishing: 'Publishing workflow',
     progress: 'Child progress',
+    stopped: 'Stopped run',
   })[this.scenario()]);
 
   protected onScenarioChange(event: Event): void {

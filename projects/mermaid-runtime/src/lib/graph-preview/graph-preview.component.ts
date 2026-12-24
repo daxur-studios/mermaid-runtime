@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { MermaidRuntime } from '../task-graph-model';
+import { correctSubgraphStatuses } from '../graph-canvas/subgraph-status.utils';
 import type { MermaidRuntimeConfig } from '../mermaid-theme';
 import { GraphPreviewSimpleComponent } from './graph-preview-simple.component';
 import { GraphPreviewMermaidComponent } from './graph-preview-mermaid.component';
@@ -36,6 +37,15 @@ export type GraphPreviewMode = 'simple' | 'mermaid';
 export class GraphPreviewComponent {
   /** Graph to preview (a node's subgraph, a delegated task's graph, or any standalone graph). */
   readonly graph = input.required<MermaidRuntime.Graph>();
+
+  /** Whether subgraph statuses are corrected from their inline steps; `'host'` shows them as given. */
+  readonly subgraphStatus = input<MermaidRuntime.SubgraphStatusMode>('auto');
+
+  /** The graph as shown, with subgraph statuses corrected unless the host decides them. */
+  protected readonly shownGraph = computed(() => {
+    const graph = this.graph();
+    return this.subgraphStatus() !== 'host' ? correctSubgraphStatuses(graph) : graph;
+  });
 
   /** Which renderer to use - see {@link GraphPreviewMode}. */
   readonly mode = input<GraphPreviewMode>('simple');

@@ -1,7 +1,7 @@
 @switch (mode()) {
   @case ('mermaid') {
     <mr-graph-preview-mermaid
-      [graph]="graph()"
+      [graph]="shownGraph()"
       [direction]="direction()"
       [statusStyles]="statusStyles()"
       [mermaidTheme]="mermaidTheme()"
@@ -10,7 +10,7 @@
   }
   @default {
     <mr-graph-preview-simple
-      [graph]="graph()"
+      [graph]="shownGraph()"
       [direction]="direction()"
       [statusStyles]="statusStyles()"
     />

@@ -2,6 +2,12 @@
 
 An Angular library providing an interactive, pan/zoom task-graph viewer built on Mermaid. Ships a status-coloured flowchart with follow-execution camera, subgraph drill-down, an optional inspector sidebar, and a pluggable ref-loader seam.
 
+## Next release
+
+Drillable nodes marked `failed` or `undone` now take their status from their inline steps when those
+steps show otherwise. Set `[subgraphStatus]="'host'"` to keep the old output. See
+[automatic group status](#automatic-group-status).
+
 ## Upgrade to 0.3.0
 
 ```bash
@@ -400,6 +406,27 @@ in between.
 ### Subgraph stacked cards
 
 Enabled by default (`[showSubgraphStack]="true"` on `<mr-task-graph>` and `<mr-graph-canvas>`; set `[showSubgraphStack]="false"` to opt out). Drillable rectangular subgraph nodes render as a 3D receding stack of empty behind-cards in the outer view — one slice per child step (up to 50, with geometric perspective decay so deeper steps take less height). Only the front card carries the node label, overall status, corner `+` badge, and progress/selection rings. Behind-cards mirror normal node status styling (`running`, `done`, `failed`, `skipped`) and map child steps back-to-front so execution propagates forward toward the front card with zero Mermaid re-renders. Mermaid reserves the stack's exact vertical height so neighboring nodes and arrows never clip. Override idle behind-card colours with `--mr-stack-card-fill` and `--mr-stack-card-stroke`. Existing hosts that render drillable subgraphs will automatically get stacked cards unless they pass `[showSubgraphStack]="false"`.
+
+### Automatic group status
+
+A drillable node is often marked `failed` when a run stops, although all of its steps finished.
+The viewer, `<mr-graph-preview>` and `<mr-graph-card>` correct this from the node's inline `subgraph`:
+
+| Status you send | Steps inside | Shown |
+| --- | --- | --- |
+| `failed` | All complete or skipped, and the node has no `error` | `complete` (`skipped` if every step was) |
+| `failed` | Anything else | `failed` |
+| `undone` | Any step started | `running`, `failed` or `complete`, read from the steps |
+| `running`, `complete`, `skipped` or your own | Any | Unchanged |
+
+Set the group's own `error` when the group itself failed, for example during setup. It then stays red.
+A step with a custom status leaves the parent unchanged. Run counts, the banner, `runSettled` and the
+nodes passed to your outputs use the corrected status. Replay always shows the recorded one.
+
+`[subgraphStatus]` chooses the behaviour: `'auto'` (default), `'host'` (show exactly what you send) or
+`'resolved'`, which also trusts graphs from `[subgraphResolver]`. Use `'resolved'` only when the
+resolver always returns steps from the same run. Cards and previews have no resolver, so there it
+behaves like `'auto'`.
 
 ### `GraphCameraComponent` — generic pan/zoom wrapper
 

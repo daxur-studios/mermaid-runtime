@@ -26,6 +26,7 @@ import { isGraphOutOfView } from "../graph-camera/camera-visibility.utils";
 import { computeFarLayout } from "./far-layout.utils";
 import { DEFAULT_FAR_ZOOM_SCALE, FAR_ZOOM_EXIT_FACTOR, nextZoomBand, resolveFarLabel, shortenNodeName, type ZoomBand } from "./far-zoom.utils";
 import { formatDurationMs, getLiveNodeTimeMs, measureGroupTimeMs, summariseRun, type RunSettledEvent, type RunState } from "./run-summary.utils";
+import { correctSubgraphStatuses } from "./subgraph-status.utils";
 import { computeSubgraphStackCards, computeSubgraphStackReservedHeight } from "./subgraph-stack.utils";
 
 export type GraphRenderPhase =
@@ -806,6 +807,14 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   readonly showSubgraphStack = input<boolean>(true);
 
+  /**
+   * Whether a drillable node's status is corrected from its own steps. Default `'auto'`.
+   *
+   * VALUE: A finished group stays green when a later step fails, even if the host marks it
+   * failed. Replay always shows the recorded status. See {@link MermaidRuntime.SubgraphStatusMode}.
+   */
+  readonly subgraphStatus = input<MermaidRuntime.SubgraphStatusMode>("auto");
+
   /** Whether to render the corner minimap overlay. */
   readonly showMinimap = input<boolean>(true);
 
@@ -955,6 +964,11 @@ export class GraphCanvasComponent implements AfterViewInit {
    * user has drilled into. The top frame decides what the viewer renders.
    */
   private readonly graphStack = signal<GraphFrame[]>([]);
+
+  /** The host's root graph, with subgraph statuses corrected. */
+  private readonly rootGraph = computed<MermaidRuntime.Graph>(() =>
+    this.correctStatuses({ nodes: this.nodes(), transitions: this.transitions(), groups: this.groups() }));
+
   private readonly viewMemory = new GraphViewMemory();
   private displayedLevel: { path: string; source: string } | null = null;
   /** Two levels may have identical Mermaid text and still require a fresh fit. */
@@ -966,7 +980,7 @@ export class GraphCanvasComponent implements AfterViewInit {
    * rebuilding navigation or resetting the camera. Resolver reads remain tracked.
    */
   private readonly activeGraph = computed<MermaidRuntime.Graph>(() => {
-    let graph: MermaidRuntime.Graph = { nodes: this.nodes(), transitions: this.transitions(), groups: this.groups() };
+    let graph = this.rootGraph();
     for (const frame of this.graphStack()) {
       const node = graph.nodes.find(candidate => candidate.id === frame.nodeId);
       const child = node ? this.resolveSubgraph(node) : null;
@@ -1154,7 +1168,7 @@ export class GraphCanvasComponent implements AfterViewInit {
   protected readonly followActive = computed(() => this.followExecution() && !this.followPaused());
 
   /** Counts, state and time of the whole run, read from the root graph's steps. */
-  protected readonly runSummary = computed(() => summariseRun(this.nodes()));
+  protected readonly runSummary = computed(() => summariseRun(this.rootGraph().nodes));
 
   /** True for a few seconds after a run settles, so its result shows in the banner. */
   protected readonly runResultVisible = signal(false);
@@ -3388,7 +3402,16 @@ export class GraphCanvasComponent implements AfterViewInit {
   /** Resolve a node's child graph via the host resolver, else its inline graph. */
   private resolveSubgraph(node: MermaidRuntime.Node): MermaidRuntime.Graph | null {
     const resolver = this.subgraphResolver();
-    return (resolver ? resolver(node) : null) ?? node.subgraph ?? null;
+    const graph = (resolver ? resolver(node) : null) ?? node.subgraph ?? null;
+    return graph && this.correctStatuses(graph);
+  }
+
+  /** Corrects one level's subgraph statuses, unless the host or a recording decides them. */
+  private correctStatuses(graph: MermaidRuntime.Graph): MermaidRuntime.Graph {
+    const mode = this.subgraphStatus();
+    if (mode === "host" || this.replayActive()) return graph;
+    const resolver = mode === "resolved" ? this.subgraphResolver() : null;
+    return correctSubgraphStatuses(graph, (node) => resolver?.(node) ?? node.subgraph);
   }
 
   /** Drill into a node's subgraph, pushing one level onto the stack. */

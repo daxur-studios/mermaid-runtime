@@ -136,6 +136,15 @@ export namespace MermaidRuntime {
    */
   export type StatusStyleMap = Partial<Record<NodeStatus, StatusStyle>>;
 
+  /**
+   * How a drillable node's status is decided.
+   *
+   * VALUE: `auto` corrects a `failed` or `undone` parent whose inline `subgraph` steps
+   * show otherwise. `resolved` also trusts graphs from `subgraphResolver`, for hosts whose
+   * resolver always returns the same run. `host` shows exactly the status it was given.
+   */
+  export type SubgraphStatusMode = 'auto' | 'resolved' | 'host';
+
   /** A directed runtime edge between two nodes, with an optional label/condition. */
   export interface Transition {
     from: string;

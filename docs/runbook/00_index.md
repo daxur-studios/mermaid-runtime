@@ -19,6 +19,7 @@ Started: 2026-10-05. Purpose: retain compact context, findings, decisions, and e
 | [11 Graph card component](11_graph-card-component.md) | Reusable mermaid runtime card & list component with mini preview header; option paper plan 16 |
 | [12 Demo consolidation and narrated walkthrough](12_demo-consolidation-and-walkthrough.md) | Route/E2E inventory, three navigation options, Stop Motion UI setup and walkthrough evidence |
 | [13 Subgraph stacked cards](13_subgraph-stacked-cards.md) | Planning a receding stacked-card outer view for subgraph nodes; option paper plan 18 |
+| [14 Automatic group status](14_group-status.md) | Finished subgraph steps stay green when a later step fails; rule, limits and host impact |
 | [ER 019 Runner review](../engineering-records/019_runner-review.md) | Reproductions, test results and [plan 019](../plans/019_runner-review.md) for runner, camera, packaging and demo improvements |
 | [Plan index](../plans/00_index.md) | Proposed sequence of work and acceptance criteria |
 
@@ -97,5 +98,6 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-14 | Published [0.2.0](https://www.npmjs.com/package/@daxur-studios/mermaid-runtime/v/0.2.0) | [ER 019](../engineering-records/019_runner-review.md#2026-12-14--release-preparation) · 310 hosted tests passed, package integrity matched, Angular 20 resolution verified | [Plan 019](../plans/019_runner-review.md#1-protect-the-runner) · extend consumer examples |
 | 2026-12-14 | Added [media previews](../../README.md#media-previews) to the library and demo | [ER 019](../engineering-records/019_runner-review.md#2026-12-14--media-previews) · live screenshots, offline GIF and recorded video in cards and tabs | [Plan 019](../plans/019_runner-review.md#parallel-previews) · include in the next release |
 | 2026-12-14 | Published [0.3.0](https://www.npmjs.com/package/@daxur-studios/mermaid-runtime/v/0.3.0) | [ER 019](../engineering-records/019_runner-review.md#2026-12-14--media-previews) · 319 hosted tests passed and npm integrity matched | [Plan 019](../plans/019_runner-review.md#parallel-previews) · verify previews in a production run |
+| 2026-12-24 | User: finished groups turn red when a later step fails; asked for the library to handle it | [Group status now follows inline steps by default](14_group-status.md) | User review of the Stopped run demo, then release |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.

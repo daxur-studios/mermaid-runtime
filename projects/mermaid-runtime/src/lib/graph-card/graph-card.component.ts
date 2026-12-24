@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { MermaidRuntime } from '../task-graph-model';
 import { GraphPreviewComponent, type GraphPreviewMode } from '../graph-preview/graph-preview.component';
+import { correctSubgraphStatuses } from '../graph-canvas/subgraph-status.utils';
 import { computeGraphProgress } from './graph-card.utils';
 
 /**
@@ -35,6 +36,15 @@ import { computeGraphProgress } from './graph-card.utils';
 export class GraphCardComponent {
   /** Graph to render in the mini preview header. */
   readonly graph = input<MermaidRuntime.Graph | null>(null);
+
+  /** Whether subgraph statuses are corrected from their inline steps; `'host'` shows them as given. */
+  readonly subgraphStatus = input<MermaidRuntime.SubgraphStatusMode>('auto');
+
+  /** The graph as shown, with subgraph statuses corrected unless the host decides them. */
+  protected readonly shownGraph = computed(() => {
+    const graph = this.graph();
+    return graph && this.subgraphStatus() !== 'host' ? correctSubgraphStatuses(graph) : graph;
+  });
 
   /** Optional static image URL to show in the header instead of (or as fallback to) a graph preview. */
   readonly headerImageSrc = input<string | null>(null);
@@ -96,7 +106,7 @@ export class GraphCardComponent {
       return Math.max(0, Math.min(100, Math.round(explicit)));
     }
     if (this.autoProgress()) {
-      const g = this.graph();
+      const g = this.shownGraph();
       if (g && g.nodes && g.nodes.length > 0) {
         return computeGraphProgress(g).percent;
       }
@@ -113,7 +123,7 @@ export class GraphCardComponent {
       return true;
     }
     if (this.autoProgress()) {
-      const g = this.graph();
+      const g = this.shownGraph();
       return !!(g && g.nodes && g.nodes.length > 0);
     }
     return false;
@@ -125,7 +135,7 @@ export class GraphCardComponent {
     if (explicit) {
       return explicit;
     }
-    const g = this.graph();
+    const g = this.shownGraph();
     if (g && g.nodes && g.nodes.length > 0) {
       const summary = computeGraphProgress(g);
       if (summary.running > 0) {

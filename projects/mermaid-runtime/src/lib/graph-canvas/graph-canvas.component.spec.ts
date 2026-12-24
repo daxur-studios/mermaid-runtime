@@ -123,6 +123,45 @@ describe('GraphCanvasComponent run and navigation state', () => {
     expect(thumbnail?.getAttribute('data-result')).toBe('latest');
   });
 
+  it('keeps a finished group green when the host fails it, except in host mode and replay', async () => {
+    const { fixture, canvas, update } = createCanvas();
+    const settled = new Promise<void>(resolve => canvas.renderSettled.subscribe(() => resolve()));
+    const nodes: MermaidRuntime.Node[] = [
+      { id: 'group', title: 'Prepare', status: 'failed', subgraph: { nodes: [{ id: 'step', title: 'Step', status: 'complete' }] } },
+      { id: 'check', title: 'Check', status: 'failed' },
+    ];
+    update(nodes);
+    await settled;
+    const group = fixture.nativeElement.querySelector('.graph-canvas__mermaid .node') as SVGGElement;
+    const shows = async (status: string) => {
+      await new Promise(requestAnimationFrame);
+      expect(group.isConnected).toBeTrue();
+      expect(['done', 'failed'].filter(name => group.classList.contains(name))).toEqual([status]);
+    };
+    await shows('done');
+    expect(canvas['runSummary']().failed).toBe(1);
+    fixture.componentRef.setInput('subgraphStatus', 'host');
+    update(nodes);
+    await shows('failed');
+    expect(canvas['runSummary']().failed).toBe(2);
+    fixture.componentRef.setInput('subgraphStatus', 'auto');
+    update(nodes);
+    await shows('done');
+    update(nodes, true);
+    await shows('failed');
+  });
+
+  it('trusts resolver graphs only when the host says they belong to this run', () => {
+    const { fixture, canvas, update } = createCanvas();
+    const linked = { nodes: [{ id: 'step', title: 'Step', status: 'complete' }] };
+    fixture.componentRef.setInput('subgraphResolver', (node: MermaidRuntime.Node) => node.subgraphId ? linked : null);
+    update([{ id: 'linked', title: 'Linked task', status: 'failed', subgraphId: 'task' }]);
+    expect(canvas['runSummary']().state).toBe('failed');
+    fixture.componentRef.setInput('subgraphStatus', 'resolved');
+    fixture.detectChanges();
+    expect(canvas['runSummary']().state).toBe('complete');
+  });
+
   it('uses recorded time for a parallel wait when replay advances and rewinds', async () => {
     const { fixture, canvas, update } = createCanvas();
     fixture.componentRef.setInput('showTimes', true);
