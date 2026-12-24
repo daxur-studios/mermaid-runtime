@@ -74,11 +74,29 @@
   position: relative;
 }
 
+.mr-graph-find__field {
+  position: relative;
+  display: inline-flex;
+}
+
+.mr-graph-find__icon {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
 .mr-graph-find__box {
   box-sizing: border-box;
-  width: 180px;
+  width: 200px;
   height: 30px;
-  padding: 0 12px;
+  padding: 0 12px 0 30px;
   pointer-events: auto;
   border: 1px solid var(--mr-find-outline);
   border-radius: 999px;
@@ -94,6 +112,22 @@
   &:focus-visible {
     outline: 2px solid var(--mat-sys-primary, #5b9cf5);
     outline-offset: 1px;
+  }
+
+  // At rest it is only the icon, which leaves the graph and the live previews their room.
+  &:not(:focus) {
+    width: 30px;
+    padding-right: 0;
+    color: transparent;
+    cursor: pointer;
+
+    &::placeholder { color: transparent; }
+    &::-webkit-search-cancel-button { display: none; }
+    &:hover { border-color: var(--mat-sys-on-surface-variant, #a5adba); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: width 140ms ease-out;
   }
 }
 

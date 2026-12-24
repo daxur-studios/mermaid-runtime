@@ -13,25 +13,29 @@
 }
 @if (showSearch()) {
   <div class="mr-graph-find__search">
-    <input
-      #searchBox
-      class="mr-graph-find__box"
-      type="search"
-      role="combobox"
-      autocomplete="off"
-      spellcheck="false"
-      placeholder="Find a step"
-      aria-label="Find a step"
-      aria-autocomplete="list"
-      [attr.aria-expanded]="showList()"
-      [attr.aria-controls]="listId"
-      [attr.aria-activedescendant]="showList() && rows().length ? listId + '-' + activeRow() : null"
-      [value]="query()"
-      (input)="onQuery(searchBox.value)"
-      (keydown)="onKeydown($event)"
-      (click)="listOpen.set(true)"
-      (blur)="listOpen.set(false)"
-    />
+    <div class="mr-graph-find__field">
+      <input
+        #searchBox
+        class="mr-graph-find__box"
+        type="search"
+        role="combobox"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Find a step"
+        title="Find a step"
+        aria-label="Find a step"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="showList()"
+        [attr.aria-controls]="listId"
+        [attr.aria-activedescendant]="showList() && rows().length ? listId + '-' + activeRow() : null"
+        [value]="query()"
+        (input)="onQuery(searchBox.value)"
+        (keydown)="onKeydown($event)"
+        (click)="listOpen.set(true)"
+        (blur)="listOpen.set(false)"
+      />
+      <svg class="mr-graph-find__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+    </div>
     <!-- Pressing inside the list must not blur the box, which would close it before the click. -->
     <div class="mr-graph-find__results" [hidden]="!showList()" (mousedown)="$event.preventDefault()">
       <div #resultList [id]="listId" role="listbox" aria-label="Matching steps">

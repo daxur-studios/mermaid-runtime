@@ -14,8 +14,8 @@ const TOP_CHROME = 44;
 const BANNER_HALF_WIDTH = 174;
 const CONTROLS = { width: 236, height: 54 };
 const MAP = { width: 188, height: 176 };
-/** The search box alone, and with the run result and failure buttons on the row below. */
-const SEARCH = { width: 204, height: TOP_CHROME };
+/** The search button at rest, and with the run result and failure buttons on the row below. */
+const SEARCH = { width: 44, height: TOP_CHROME };
 const FAILURES = { width: 330, height: 84 };
 /** Let a wheel burst or camera animation finish before splitting a combined card. */
 const IDLE_MS = 200;

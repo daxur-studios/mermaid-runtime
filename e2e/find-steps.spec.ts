@@ -48,8 +48,11 @@ test('the failure buttons open every failed step, at any depth, and go round', a
 test('a run without failures shows no failure buttons', async ({ page }) => {
   await page.goto('/graph-interactions/subgraphs');
   await waitForStableGraph(page);
-  await expect(search(page)).toBeVisible();
   await expect(failures(page)).toHaveCount(0);
+  const width = async () => (await search(page).boundingBox())!.width;
+  expect(await width(), 'search rests as an icon').toBeLessThan(40);
+  await search(page).click();
+  await expect.poll(width, 'and widens to type in').toBeGreaterThan(180);
 });
 
 test('search finds a nested step with the keyboard, and keeps the text for the next pick', async ({ page }) => {

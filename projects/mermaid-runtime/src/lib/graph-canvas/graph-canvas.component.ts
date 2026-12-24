@@ -863,7 +863,7 @@ export class GraphCanvasComponent implements AfterViewInit {
    */
   readonly showFailures = input<boolean>(true);
 
-  /** Whether to show a box that finds a step by its name or details, at any depth. Default false. */
+  /** Whether to show a search button that finds a step by its name or details, at any depth. Default false. */
   readonly showSearch = input<boolean>(false);
 
   /** Whether the failure buttons and search render built-in, or are left to a host's own `<mr-graph-find>`. */

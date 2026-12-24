@@ -22,7 +22,8 @@ Plan: [Plan 019, runner review](../plans/019_runner-review.md) (camera and navig
 | --- | --- |
 | Name the innermost failed step, not its parents | A failed parent only says that something inside it went wrong |
 | Skip failures inside a finished parent | A retry or cleanup recovered from them |
-| Failure buttons on by default, search off | Buttons appear only after a failure. A permanent search box would change every host's layout |
+| Failure buttons on by default, search off | Buttons appear only after a failure. A permanent search button would change every host's layout |
+| Search rests as an icon and widens on focus | An open box took the last free space for a live preview beside its step, so the preview moved to the side panel |
 | Pause follow when showing a step | Otherwise the camera would leave as the run continues |
 | Zoom to at most 100% | The text is readable and the steps around it stay in view |
 | Ask a resolver about failed steps only, unless `subgraphStatus` is `'resolved'` | A resolver may return a linked task's graph from another run |

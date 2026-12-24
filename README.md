@@ -492,7 +492,7 @@ Both help in long runs, where the step you need is off screen or inside a subgra
 | Input | Default | What it adds |
 | --- | --- | --- |
 | `[showFailures]` | `true` | Buttons that open and centre each failed step. They appear once a step fails |
-| `[showSearch]` | `false` | A box that finds a step by words in its name, subtitle, type, status, error, id or group |
+| `[showSearch]` | `false` | A search button that finds a step by words in its name, subtitle, type, status, error, id or group |
 | `[findPlacement]` | `'built-in'` | `'host'` hides both, so you can place `<mr-graph-find>` yourself |
 
 Both look at every level of nested steps. The failure buttons go to the innermost failed step, and to
