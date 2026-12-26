@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { GraphCanvasComponent } from '../graph-canvas/graph-canvas.component';
 
@@ -16,7 +15,7 @@ import { GraphCanvasComponent } from '../graph-canvas/graph-canvas.component';
 @Component({
   selector: 'mr-graph-camera-controls',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [MatIconModule],
   templateUrl: './graph-camera-controls.component.html',
   styleUrl: './graph-camera-controls.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

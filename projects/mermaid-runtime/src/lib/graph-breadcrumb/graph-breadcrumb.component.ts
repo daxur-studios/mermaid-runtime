@@ -1,5 +1,4 @@
 ﻿import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
-import { CommonModule } from "@angular/common";
 
 /**
  * One navigable graph breadcrumb entry.
@@ -24,7 +23,6 @@ export interface GraphBreadcrumbEntry {
   selector: "mr-graph-breadcrumb",
   templateUrl: "./graph-breadcrumb.component.html",
   styleUrl: "./graph-breadcrumb.component.scss",
-  imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GraphBreadcrumbComponent {

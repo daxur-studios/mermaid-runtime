@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection, signal, viewChild } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { GraphCanvasComponent } from '../graph-canvas/graph-canvas.component';
 import type { GraphRect } from '../graph-camera/graph-camera.component';
@@ -25,6 +25,7 @@ const second: Item = { id: 'run/b 1', nodeId: 'b', label: 'Beta', data: 'row one
 
 @Component({
   imports: [ActivityPreviewsComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div style="position: relative; width: 1014px; height: 549px">
       <mr-activity-previews #layer [canvas]="canvas" [items]="items()" [content]="content"

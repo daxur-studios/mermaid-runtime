@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, input, output, viewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
 
 import type { GraphRect } from '../graph-camera/graph-camera.component';
 import type { MinimapNodeRect } from '../graph-canvas/graph-canvas.component';
@@ -19,7 +18,6 @@ const MINIMAP_NODE_MIN_SIZE_PX = 6;
   templateUrl: './minimap.component.html',
   styleUrl: './minimap.component.scss',
   host: { class: 'mr-minimap' },
-  imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MinimapComponent {

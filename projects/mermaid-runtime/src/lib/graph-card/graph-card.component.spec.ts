@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -8,6 +8,7 @@ import { MermaidRuntime } from '../task-graph-model';
 
 @Component({
   imports: [GraphCardComponent, GraphCardListComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <mr-graph-card-list [empty]="listEmpty" [emptyText]="'No runs found'">
       <span empty class="custom-empty">Custom empty message</span>
