@@ -109,6 +109,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-24 | User asked for a flower and vine example of custom nodes | [Garden demo and Custom nodes menu](09_system-overview-mockup.md#2026-12-24--garden-example) | User review of the video, then land with the custom scenes |
 | 2026-12-24 | User approved the garden; landed it with the custom scenes, then built jump to failure and search | [Failure buttons on by default, search opt-in](15_find-steps.md) | User review of the video, then keyboard movement and reduced motion |
 | 2026-12-26 | Angular 22 workspace trial | [Builds and Garden labels](#angular-22-trial) | Verify packaged consumers before changing peers |
+| 2026-12-26 | Picked up find-in-graph and merged Angular 22 | [Checks pass apart from live preview tests that also fail on main](15_find-steps.md#angular-22-merge-check) | User review of the video, then land |
 | 2026-12-26 | [Vitest pilot](#vitest-pilot) | 180 tests passed under both runners. Affected runs caught a deliberate break and followed indirect imports. | Keep 63 tests in Chrome and trial targeted runs during edits |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.

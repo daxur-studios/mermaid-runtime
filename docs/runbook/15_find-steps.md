@@ -40,3 +40,10 @@ Plan: [Plan 019, runner review](../plans/019_runner-review.md) (camera and navig
 - Only the `failed` status counts. A host's own failure states do not.
 - Search covers 8 levels and 10,000 steps, and lists 30 results at once.
 - Custom flowchart scenes are drawn by the host, so they have no failure buttons or search.
+
+## Angular 22 merge check
+
+2026-12-26. **Code-verified.** `main` (Angular 22.3.4) is merged into the branch. Build, demo build, 222 library tests, 33 demo tests and the agent instruction check pass. The full browser run passed 113 and failed 4. Rerunning those 4 files, the branch failed 2 live preview tests in `browser-preview.spec.ts`; plain `main` failed the same 2 plus 2 page-load timeouts. The machine was busy with other work.
+
+**Open.** The two live preview tests fail on `main` too; cause unconfirmed. The demo script needs Stop Motion UI 0.8, newer than the installed package (`STOP_MOTION_UI_ROOT`).
+
