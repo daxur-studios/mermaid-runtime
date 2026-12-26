@@ -37,7 +37,7 @@ describe('pickBannerMessage', () => {
   it('offers to open the failed step only when there is one to open', () => {
     const failed = { run: summary({ state: 'failed', failed: 1 }), runResultVisible: true };
     expect(pickBannerMessage(inputs(failed))?.action).toBe('dismiss');
-    expect(pickBannerMessage(inputs({ ...failed, canShowFailure: true }))).toEqual(jasmine.objectContaining({ action: 'show-failure', actionLabel: 'Show failure' }));
+    expect(pickBannerMessage(inputs({ ...failed, canShowFailure: true }))).toEqual(expect.objectContaining({ action: 'show-failure', actionLabel: 'Show failure' }));
   });
 
   it('ranks the host message above navigation prompts', () => {

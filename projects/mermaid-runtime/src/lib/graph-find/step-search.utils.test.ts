@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { MermaidRuntime } from '../task-graph-model';
 import { collectSteps, findFailedSteps, MAX_SEARCH_DEPTH, MAX_SEARCHED_STEPS, searchSteps } from './step-search.utils';
 
@@ -68,7 +69,7 @@ describe('searchSteps', () => {
   });
 
   it('finds nested steps with their location, and nothing for an empty query', () => {
-    expect(searchSteps(steps, 'receipt')[0]).toEqual(jasmine.objectContaining({ path: ['four'], trail: ['four'] }));
+    expect(searchSteps(steps, 'receipt')[0]).toEqual(expect.objectContaining({ path: ['four'], trail: ['four'] }));
     expect(search('   ')).toEqual([]);
     expect(search('missing')).toEqual([]);
   });
