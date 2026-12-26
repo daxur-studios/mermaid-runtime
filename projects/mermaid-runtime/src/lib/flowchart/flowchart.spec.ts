@@ -1,4 +1,4 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import mermaid from 'mermaid';
 import type { MermaidRuntime } from '../task-graph-model';
@@ -10,6 +10,7 @@ const CELL = { width: 200, height: 80 };
 
 @Component({
   imports: [FlowchartDirective, FlowchartSceneComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <section [mrFlowchart]="steps()" [cell]="cell()" [transitions]="links()" #chart="mrFlowchart">
       <ng-template #editor let-step>

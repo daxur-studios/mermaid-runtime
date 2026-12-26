@@ -59,7 +59,7 @@
 
     <ng-template #flower let-f let-centre="point">
       <button type="button" class="flower" [attr.data-id]="f.id" [attr.data-growth]="f.growth"
-        [attr.aria-pressed]="selectedId() === f.id" [attr.aria-label]="f.title + ', ' + growthNames[f.growth]"
+        [attr.aria-pressed]="selectedId() === f.id" [attr.aria-label]="f.title + ', ' + f.growthName"
         (click)="choose(f.id)" (focus)="reveal(centre, $event)">
         <svg viewBox="-60 -60 120 120" aria-hidden="true">
           <circle class="halo" r="57" />
@@ -81,7 +81,7 @@
             <circle class="pollen" [attr.r]="f.centre.radius * .62" />
           </g>
         </svg>
-        <span class="plate"><strong>{{ f.title }}</strong><small>{{ growthNames[f.growth] }}</small></span>
+        <span class="plate"><strong>{{ f.title }}</strong><small>{{ f.growthName }}</small></span>
       </button>
     </ng-template>
 

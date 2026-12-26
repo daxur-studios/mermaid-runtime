@@ -39,14 +39,15 @@ export class GardenPage {
   protected readonly cell = CELL;
   protected readonly vines = VINES;
   protected readonly flowers = FLOWERS;
-  protected readonly growthNames: Record<Growth, string> = { seed: 'Waiting', bud: 'Ready to open', bloom: 'In bloom' };
+  private readonly growthNames: Record<Growth, string> = { seed: 'Waiting', bud: 'Ready to open', bloom: 'In bloom' };
   protected readonly direction = signal<'LR' | 'TD'>(matchMedia(NARROW_QUERY).matches ? 'TD' : 'LR');
   protected readonly open = signal<ReadonlySet<string>>(new Set(PLANTED));
   protected readonly selectedId = signal('primrose');
 
-  protected readonly nodes = computed(() => FLOWERS.map(flower => ({
-    ...flower, petals: BLOSSOMS.get(flower.id)!, growth: this.growthOf(flower.id),
-  })));
+  protected readonly nodes = computed(() => FLOWERS.map(flower => {
+    const growth = this.growthOf(flower.id);
+    return { ...flower, petals: BLOSSOMS.get(flower.id)!, growth, growthName: this.growthNames[growth] };
+  }));
   protected readonly selected = computed(() => this.nodes().find(node => node.id === this.selectedId())!);
   /** Flowers still holding back the selected one. */
   protected readonly waitingFor = computed(() => this.missing(this.selectedId())
