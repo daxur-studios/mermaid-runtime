@@ -109,6 +109,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-24 | User asked for a flower and vine example of custom nodes | [Garden demo and Custom nodes menu](09_system-overview-mockup.md#2026-12-24--garden-example) | User review of the video, then land with the custom scenes |
 | 2026-12-24 | User approved the garden; landed it with the custom scenes, then built jump to failure and search | [Failure buttons on by default, search opt-in](15_find-steps.md) | User review of the video, then keyboard movement and reduced motion |
 | 2026-12-26 | Angular 22 workspace trial | [Builds and Garden labels](#angular-22-trial) | Verify packaged consumers before changing peers |
+| 2026-12-26 | [Vitest pilot](#vitest-pilot) | 180 tests passed under both runners. Affected runs caught a deliberate break and followed indirect imports. | Keep 63 tests in Chrome and trial targeted runs during edits |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 
@@ -121,3 +122,23 @@ This is an evolving engineering runbook, not an operational procedure for execut
 **Code-verified.** On 22, Chrome passed 210 library tests and 33 demo tests before the Garden fix. After the fix, all four TypeScript projects passed with 6.0.3 and separately with 7.1.2. The demo also built using an extracted partial Angular 20 library. All four Garden browser tests passed on that production build, including the accessible label after opening a bud.
 
 **Open.** Verify real consumer installs, coverage and the full end-to-end suite. The published package still declares Angular 20. Do not release the pilot build with those peers.
+
+## Vitest pilot
+
+2026-12-26 · Exploratory · [Angular 22 trial](#angular-22-trial)
+
+**Code-verified.** At `8342b08`, Karma passed 210 library and 33 demo tests. Splitting by file gave 147 library tests in 18 Node candidates, all 33 demo tests in six candidates and 63 library tests in 11 browser files. Keep TestBed, DOM and SVG checks in Chrome, including `node-kind.utils.spec.ts` whose implementation parses SVG.
+
+**Code-verified.** In an isolated copy, Vitest 5.1.2 ran the same 24 candidate files directly in Node 22 with Vite 8 and three worker threads. The copies used explicit Vitest imports, equivalent matchers, stubbed spies and fake timers. One centring assertion failed at 0.05000000000000426 px. Preserving Jasmine's inclusive check after rounding the difference to hundredths fixed it. TypeScript passed separately. The original tests and project dependencies stayed unchanged.
+
+| Test group | Karma with Chrome | Direct Vitest |
+| --- | ---: | ---: |
+| Route geometry, 18 tests | 27.9 s first, 15.0 s repeat | 1.33–1.42 s over three runs |
+| Library candidates, 147 tests | 15.9 s | 4.4 s |
+| Demo, 33 tests | 10.4 s | 2.1 s |
+
+Process times exclude queue waits. The 180 tests together took 4.56–5.92 s in Vitest across three runs. Karma's repeat for route geometry spent 7.3 s building and 0.026 s executing tests. The full 210-test library took 12.8 s later in the Karma sequence. CPU samples before runs ranged from 81% to 100%. Load and caches varied. Direct Vitest omits Angular compilation and type checking, so these timings only describe edit feedback.
+
+**Code-verified.** After a full run with `vitest run --since-last-run`, unchanged runs selected zero files. Breaking the route path prefix selected only the geometry file, failed three tests, retried them without another edit and passed all 18 after repair. Touching `trip-diagnostics.ts` selected nine tests across diagnostics, work data and random data through indirect imports. Both edits were confined to the copy and reversed.
+
+**Open.** Keep the full Karma checks during migration. The experiment does not establish browser parity, detection of every dependency or reuse between worktrees.
