@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeFarLayout } from './far-layout.utils';
 
 const NODE = { width: 160, height: 48 };

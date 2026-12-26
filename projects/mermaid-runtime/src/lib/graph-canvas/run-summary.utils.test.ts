@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { MermaidRuntime } from '../task-graph-model';
 import { formatDurationMs, getLiveNodeTimeMs, getNodeDurationMs, measureGroupTimeMs, measureSpanMs, summariseRun } from './run-summary.utils';
 
@@ -16,7 +17,7 @@ describe('summariseRun', () => {
 
   it('is complete when everything is complete or skipped', () => {
     const summary = summariseRun([node('complete'), node('complete'), node('skipped')]);
-    expect(summary).toEqual(jasmine.objectContaining({ state: 'complete', total: 3, complete: 2, skipped: 1, failed: 0 }));
+    expect(summary).toEqual(expect.objectContaining({ state: 'complete', total: 3, complete: 2, skipped: 1, failed: 0 }));
   });
 
   it('is failed when a step failed and none is running, and running while one still is', () => {

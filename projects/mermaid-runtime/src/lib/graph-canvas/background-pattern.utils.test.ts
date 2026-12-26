@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeBackgroundPatternLevels, DEFAULT_PATTERN_GAP_PX } from './background-pattern.utils';
 
 describe('background pattern levels', () => {

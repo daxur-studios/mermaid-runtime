@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { computeGraphProgress, resetGraphStatuses } from './graph-card.utils';
 import { MermaidRuntime } from '../task-graph-model';
 

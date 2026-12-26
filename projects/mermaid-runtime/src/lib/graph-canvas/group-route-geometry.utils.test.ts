@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildRoundedRoutePath, pickRouteLabelPoint, routeGroupCrossing, type Box, type RouteEndpoint, type RouteGroup } from './group-route-geometry.utils';
 
 /** A box from its top-left corner and size. */
@@ -41,10 +42,10 @@ describe('routeGroupCrossing', () => {
     expect(route[0]).toEqual({ x: 760, y: 70 });
     expect(route[route.length - 1]).toEqual({ x: 40, y: 260 });
     const gapY = (140 + 190) / 2;
-    expect(route.some((point) => point.y === gapY)).toBeTrue();
+    expect(route.some((point) => point.y === gapY)).toBe(true);
     // every segment is horizontal or vertical
     for (let index = 1; index < route.length; index++) {
-      expect(route[index].x === route[index - 1].x || route[index].y === route[index - 1].y).toBeTrue();
+      expect(route[index].x === route[index - 1].x || route[index].y === route[index - 1].y).toBe(true);
     }
   });
 

@@ -9,7 +9,8 @@
   },
   "exclude": [
     "src/test.ts",
-    "**/*.spec.ts"
+    "**/*.spec.ts",
+    "**/*.test.ts"
   ],
   "angularCompilerOptions": {
     "compilationMode": "partial"

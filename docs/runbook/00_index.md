@@ -111,6 +111,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-26 | Angular 22 workspace trial | [Builds and Garden labels](#angular-22-trial) | Verify packaged consumers before changing peers |
 | 2026-12-26 | Picked up find-in-graph and merged Angular 22 | [Checks pass apart from live preview tests that also fail on main](15_find-steps.md#angular-22-merge-check) | User review of the video, then land |
 | 2026-12-26 | [Vitest pilot](#vitest-pilot) | 180 tests passed under both runners. Affected runs caught a deliberate break and followed indirect imports. | Keep 63 tests in Chrome and trial targeted runs during edits |
+| 2026-12-26 | [Vitest migration](#vitest-migration) | 180 Node and 63 Chrome tests passed. CI runs both together. | Keep affected runs local to edits and run the full gate before merging |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 
@@ -143,3 +144,13 @@ Process times exclude queue waits. The 180 tests together took 4.56–5.92 s in 
 **Code-verified.** After a full run with `vitest run --since-last-run`, unchanged runs selected zero files. Breaking the route path prefix selected only the geometry file, failed three tests, retried them without another edit and passed all 18 after repair. Touching `trip-diagnostics.ts` selected nine tests across diagnostics, work data and random data through indirect imports. Both edits were confined to the copy and reversed.
 
 **Open.** Keep the full Karma checks during migration. The experiment does not establish browser parity, detection of every dependency or reuse between worktrees.
+
+## Vitest migration
+
+2026-12-26 · [Pilot](#vitest-pilot) · [Commands](../../README.md#testing-rendering-and-layout)
+
+**Code-verified.** Moved 18 library and six demo files to Vitest 5.1.2 with explicit imports. The existing 11 Chrome files stayed on Karma. The library and demo builds passed, as did the individual test commands (147 + 63 library, 33 demo). The combined `npm test` passed type checking, all 180 logic tests and all 63 browser tests. The Windows launcher also worked with the Program Files environment variable missing. Existing stylesheet budget, CommonJS and Zone.js warnings remain.
+
+**Code-verified.** The first affected run selected all 24 files. The second skipped all of them. An intentional failure in the diagnostics test selected only that file, returned a failure twice, then passed all four tests after repair. The route geometry filter selected 18 tests. The next unchanged run skipped all files.
+
+**Open.** Selection depends on local run history. Browser, end-to-end and type checks still need their own gates. No cross-checkout reuse or complete detection of dynamic inputs has been established.

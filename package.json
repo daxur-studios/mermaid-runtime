@@ -17,13 +17,16 @@
     "capture:titles": "npx --no-install stop-motion-ui run demos/node-titles.demo.mjs --out ignore/stop-motion-runs/titles --json",
     "capture:random": "npx --no-install stop-motion-ui run demos/random-workflow.demo.mjs --out ignore/stop-motion-runs/random --json",
     "check:consumer": "node scripts/check-consumer.mjs",
-    "test:unit": "ng test mermaid-runtime --watch=false --browsers=ChromeHeadless",
-    "test:demo": "ng test demo --watch=false --browsers=ChromeHeadless",
+    "test": "node scripts/test-unit.mjs",
+    "test:unit": "node scripts/test-unit.mjs mermaid-runtime",
+    "test:demo": "node scripts/test-unit.mjs demo",
+    "test:logic": "vitest run",
+    "test:affected": "vitest run --since-last-run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:update": "playwright test --update-snapshots",
-    "test:regression": "npm run test:unit && npm run test:demo && npm run test:e2e",
+    "test:regression": "npm test && npm run test:e2e",
     "sync:agent-instructions": "node scripts/sync-agent-instructions.mjs",
     "check:agent-instructions": "node scripts/sync-agent-instructions.mjs --check"
   },
@@ -58,7 +61,8 @@
     "karma-jasmine": "^5.1.0",
     "karma-jasmine-html-reporter": "^2.2.0",
     "ng-packagr": "22.3.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   },
   "optionalDependencies": {
     "@daxur-studios/stop-motion-ui": "file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz"

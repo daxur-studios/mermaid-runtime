@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { previewPort, TripBrowserPreview } from './trip-browser-preview';
 
 describe('live browser check', () => {
   let preview: TripBrowserPreview;
-  let connections: Array<EventTarget & { close: jasmine.Spy, url: string }>;
-  let end: jasmine.Spy;
-  let progress: jasmine.Spy;
+  let connections: Array<EventTarget & { close: Mock<() => void>, url: string }>;
+  let end: Mock<(passed: boolean) => void>;
+  let progress: Mock<(sequence: number) => void>;
 
   function start(headed = false) {
     preview.start(50000, headed, progress, end);
@@ -17,13 +18,12 @@ describe('live browser check', () => {
   }
 
   beforeEach(() => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     connections = [];
-    progress = jasmine.createSpy();
-    end = jasmine.createSpy();
+    progress = vi.fn<(sequence: number) => void>();
+    end = vi.fn<(passed: boolean) => void>();
     preview = new TripBrowserPreview(url => {
-      const stream = Object.assign(new EventTarget(), { close: jasmine.createSpy(), url });
+      const stream = Object.assign(new EventTarget(), { close: vi.fn(), url });
       connections.push(stream);
       return stream as unknown as EventSource;
     });
@@ -31,7 +31,7 @@ describe('live browser check', () => {
 
   afterEach(() => {
     preview.clear();
-    jasmine.clock().uninstall();
+    vi.useRealTimers();
   });
 
   it('limits the optional helper to local hosts and explicit valid ports', () => {
@@ -58,44 +58,44 @@ describe('live browser check', () => {
     send(active, 1);
     send(active, 3, Date.now() - 6000);
     expect(preview.frame()?.sequence).toBe(2);
-    expect(progress.calls.allArgs()).toEqual([[1], [2]]);
+    expect(progress.mock.calls).toEqual([[1], [2]]);
     active.dispatchEvent(new Event('passed'));
     send(active, 3);
     expect(preview.frame()).toBeNull();
-    expect(end).toHaveBeenCalledOnceWith(true);
+    expect(end).toHaveBeenCalledExactlyOnceWith(true);
     expect(active.close).toHaveBeenCalledTimes(1);
   });
 
   it('expires a stalled frame, closes the stream and never reconnects', () => {
     const stream = start();
     send(stream, 1);
-    jasmine.clock().tick(2000);
+    vi.advanceTimersByTime(2000);
     expect(preview.age()).toBe(2);
-    jasmine.clock().tick(3000);
+    vi.advanceTimersByTime(3000);
     expect(preview.message()).toContain('expired');
     expect(preview.frame()).toBeNull();
-    expect(end).toHaveBeenCalledOnceWith(false);
+    expect(end).toHaveBeenCalledExactlyOnceWith(false);
     expect(stream.close).toHaveBeenCalledTimes(1);
     expect(connections.length).toBe(1);
   });
 
   it('expires from capture time even when the frame arrives between clock ticks', () => {
     const stream = start();
-    jasmine.clock().tick(250);
+    vi.advanceTimersByTime(250);
     const captured = Date.now();
-    jasmine.clock().tick(4500);
+    vi.advanceTimersByTime(4500);
     send(stream, 1, captured);
     expect(preview.age()).toBe(4);
-    jasmine.clock().tick(499);
-    expect(preview.running()).toBeTrue();
-    jasmine.clock().tick(1);
+    vi.advanceTimersByTime(499);
+    expect(preview.running()).toBe(true);
+    vi.advanceTimersByTime(1);
     expect(preview.frame()).toBeNull();
-    expect(end).toHaveBeenCalledOnceWith(false);
+    expect(end).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('rejects late frames and success when a suspended tab processes events before timers', () => {
     // Jump wall time without draining the pending timer queue.
-    const suspend = (ms: number) => jasmine.clock().mockDate(new Date(Date.now() + ms));
+    const suspend = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
     const launch = start();
     suspend(12000);
     send(launch, 1);
@@ -110,29 +110,29 @@ describe('live browser check', () => {
     suspend(5000);
     latePass.dispatchEvent(new Event('passed'));
     expect(preview.message()).toContain('expired');
-    expect(end.calls.allArgs()).toEqual([[false], [false], [false]]);
-    expect(progress.calls.allArgs()).toEqual([[1], [1]]);
+    expect(end.mock.calls).toEqual([[false], [false], [false]]);
+    expect(progress.mock.calls).toEqual([[1], [1]]);
   });
 
   it('keeps a retry alive past the old deadline and ignores queued terminal events', () => {
     const old = start();
     send(old, 3);
-    jasmine.clock().tick(4500);
+    vi.advanceTimersByTime(4500);
     const retry = start();
     send(retry, 1);
-    jasmine.clock().tick(1000);
+    vi.advanceTimersByTime(1000);
     send(old, 4);
     for (const event of ['busy', 'passed', 'failed', 'error']) old.dispatchEvent(new Event(event));
     expect(end).not.toHaveBeenCalled();
     expect(preview.frame()?.sequence).toBe(1);
     expect(preview.age()).toBe(1);
     retry.dispatchEvent(new Event('passed'));
-    expect(end).toHaveBeenCalledOnceWith(true);
+    expect(end).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('ends a stalled launch, disconnection, invalid frame or failed check without passing', () => {
     start();
-    jasmine.clock().tick(12000);
+    vi.advanceTimersByTime(12000);
     expect(preview.message()).toContain('timed out');
     start().dispatchEvent(new Event('error'));
     expect(preview.message()).toContain('unavailable');
@@ -140,8 +140,8 @@ describe('live browser check', () => {
     expect(preview.message()).toContain('Invalid');
     start().dispatchEvent(new Event('failed'));
     expect(preview.message()).toContain('failed');
-    expect(end.calls.allArgs()).toEqual([[false], [false], [false], [false]]);
-    expect(preview.running()).toBeFalse();
+    expect(end.mock.calls).toEqual([[false], [false], [false], [false]]);
+    expect(preview.running()).toBe(false);
   });
 
   it('discards a cancelled attempt even if an error and a final frame arrive later', () => {

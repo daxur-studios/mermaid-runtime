@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ESTATE_REGISTRY } from './estate-data';
 import { buildEstateGraph, expandTemplate, linksFor, resolveFeature, syncSummaries } from './estate-adapter';
 
@@ -13,19 +14,19 @@ describe('estate adapter', () => {
 
     it('counts a sync link as one hop', () => {
       const slice = resolveFeature(ESTATE_REGISTRY, { id: 't', name: 't', roots: ['orders-api'], depth: 1 });
-      expect(slice.componentIds.has('inventory-api')).toBeTrue();
-      expect(slice.componentIds.has('inventory-db')).toBeFalse();
+      expect(slice.componentIds.has('inventory-api')).toBe(true);
+      expect(slice.componentIds.has('inventory-db')).toBe(false);
     });
 
     it('honours excludes and includes', () => {
       const slice = resolveFeature(ESTATE_REGISTRY, { id: 't', name: 't', roots: ['orders-web'], include: ['users-api'], exclude: ['payments-api'], depth: 3 });
-      expect(slice.componentIds.has('payments-api')).toBeFalse();
-      expect(slice.componentIds.has('users-api')).toBeTrue();
+      expect(slice.componentIds.has('payments-api')).toBe(false);
+      expect(slice.componentIds.has('users-api')).toBe(true);
     });
 
     it('only keeps links whose ends are both in the slice', () => {
       const slice = resolveFeature(ESTATE_REGISTRY, feature('checkout'));
-      expect(slice.links.every(l => slice.componentIds.has(l.from) && slice.componentIds.has(l.to))).toBeTrue();
+      expect(slice.links.every(l => slice.componentIds.has(l.from) && slice.componentIds.has(l.to))).toBe(true);
     });
   });
 
@@ -34,19 +35,19 @@ describe('estate adapter', () => {
 
     it('draws a sync link as one labelled edge when collapsed', () => {
       const g = buildEstateGraph(ESTATE_REGISTRY, slice, { env: 'dev', expandSync: false });
-      expect(g.transitions.some(t => t.from === 'orders-api' && t.to === 'inventory-api' && t.label === 'orders.created / OrderPlaced')).toBeTrue();
+      expect(g.transitions.some(t => t.from === 'orders-api' && t.to === 'inventory-api' && t.label === 'orders.created / OrderPlaced')).toBe(true);
       expect(nodeIds(g)).not.toContain('orders-relay');
     });
 
     it('adds outbox table, consoles and topic when expanded', () => {
       const g = buildEstateGraph(ESTATE_REGISTRY, slice, { env: 'dev', expandSync: true });
-      expect(nodeIds(g)).toEqual(jasmine.arrayContaining(['orders-db.order_outbox', 'orders-relay', 'orders.created', 'inventory-ingest']));
-      expect(g.transitions.some(t => t.from === 'orders-api' && t.to === 'inventory-api')).toBeFalse();
+      expect(nodeIds(g)).toEqual(expect.arrayContaining(['orders-db.order_outbox', 'orders-relay', 'orders.created', 'inventory-ingest']));
+      expect(g.transitions.some(t => t.from === 'orders-api' && t.to === 'inventory-api')).toBe(false);
     });
 
     it('skips the outbox hop for a direct-read link', () => {
       const g = buildEstateGraph(ESTATE_REGISTRY, slice, { env: 'dev', expandSync: true });
-      expect(g.transitions.some(t => t.from === 'payments-api' && t.to === 'payments-publisher' && t.label === 'read')).toBeTrue();
+      expect(g.transitions.some(t => t.from === 'payments-api' && t.to === 'payments-publisher' && t.label === 'read')).toBe(true);
       expect(nodeIds(g).filter(id => id.startsWith('payments-db.'))).toEqual([]);
     });
 

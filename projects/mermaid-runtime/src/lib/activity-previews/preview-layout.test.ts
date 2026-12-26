@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { layoutPreviews, type PreviewTarget } from './preview-layout';
 
 describe('Activity screen-space previews', () => {
@@ -31,10 +32,10 @@ describe('Activity screen-space previews', () => {
 
   it('holds tabs while moving and requires clearance to split again', () => {
     const close = [pair[0], { ...pair[1], rect: { ...pair[1].rect, y: 280 } }];
-    expect(layoutPreviews(area, chrome, close)).toHaveSize(2);
-    expect(layoutPreviews(area, chrome, close, { grouped: true })).toHaveSize(1);
-    expect(layoutPreviews(area, chrome, pair, { grouped: true, moving: true })).toHaveSize(1);
-    expect(layoutPreviews(area, chrome, pair, { grouped: true })).toHaveSize(2);
+    expect(layoutPreviews(area, chrome, close)).toHaveLength(2);
+    expect(layoutPreviews(area, chrome, close, { grouped: true })).toHaveLength(1);
+    expect(layoutPreviews(area, chrome, pair, { grouped: true, moving: true })).toHaveLength(1);
+    expect(layoutPreviews(area, chrome, pair, { grouped: true })).toHaveLength(2);
   });
 
   it('supports a horizontal pair with a downward pointer and avoids other nodes', () => {
@@ -75,7 +76,7 @@ describe('Activity screen-space previews', () => {
     expect(boxes.length).toBeGreaterThan(0);
     for (const box of boxes) {
       expect(box.x >= candidate.x + candidate.width || box.x + box.width <= candidate.x ||
-        box.y >= candidate.y + candidate.height || box.y + box.height <= candidate.y).toBeTrue();
+        box.y >= candidate.y + candidate.height || box.y + box.height <= candidate.y).toBe(true);
     }
   });
 
@@ -119,8 +120,8 @@ describe('Activity screen-space previews', () => {
             expect(new Set(covered).size).toBe(covered.length);
             if (width >= 1014 && zoom <= 1) expect(covered.length).toBe(count);
             boxes.forEach((box, i) => {
-              expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBeTrue();
-              expect([obstacle, ...targets.map(t => t.rect), ...boxes.slice(0, i)].every(rect => clear(box, rect))).toBeTrue();
+              expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBe(true);
+              expect([obstacle, ...targets.map(t => t.rect), ...boxes.slice(0, i)].every(rect => clear(box, rect))).toBe(true);
               const vertical = box.side === 'left' || box.side === 'right';
               box.indices.forEach((index, j) => {
                 const rect = targets[index].rect;

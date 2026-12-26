@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { DIAGNOSTICS, diagnosticEvidence } from './trip-diagnostics';
 import { buildCommand, buildWorkDemo } from './work-demo-data';
 
@@ -24,21 +25,21 @@ describe('Trip diagnostics', () => {
     const sample = DIAGNOSTICS[0];
     const at = (tick: number) => buildWorkDemo(1, 'local', tick, 'flat', false, true, true, sample)
       .nodes.slice(16, 19).map(node => diagnosticEvidence(node, 'East depot', sample.id));
-    expect(at(16.25)[0]).toEqual(jasmine.objectContaining({ lines: ['Reading DEMO-1042'], exit: null }));
-    expect(at(16.25)[2]).toEqual(jasmine.objectContaining({ actual: null }));
-    expect(at(16.5)[1]).toEqual(jasmine.objectContaining({ matches: 0 }));
-    expect(at(16.75)[2]).toEqual(jasmine.objectContaining({ actual: 'East depot' }));
+    expect(at(16.25)[0]).toEqual(expect.objectContaining({ lines: ['Reading DEMO-1042'], exit: null }));
+    expect(at(16.25)[2]).toEqual(expect.objectContaining({ actual: null }));
+    expect(at(16.5)[1]).toEqual(expect.objectContaining({ matches: 0 }));
+    expect(at(16.75)[2]).toEqual(expect.objectContaining({ actual: 'East depot' }));
     const [cli, logs, check] = at(17);
-    expect(cli).toEqual(jasmine.objectContaining({ lines: ['Found 1 trip leg', 'Writing receipt…', 'Receipt exported'], exit: 0 }));
-    expect(logs).toEqual(jasmine.objectContaining({ matches: 1 }));
-    expect(check).toEqual(jasmine.objectContaining({ result: 'Match' }));
-    expect(at(16.25)[1]).toEqual(jasmine.objectContaining({ matches: 0, elapsed: 0.25 }));
+    expect(cli).toEqual(expect.objectContaining({ lines: ['Found 1 trip leg', 'Writing receipt…', 'Receipt exported'], exit: 0 }));
+    expect(logs).toEqual(expect.objectContaining({ matches: 1 }));
+    expect(check).toEqual(expect.objectContaining({ result: 'Match' }));
+    expect(at(16.25)[1]).toEqual(expect.objectContaining({ matches: 0, elapsed: 0.25 }));
   });
 
   it('always generates a different depot for a mismatch, including a user-supplied South depot', () => {
     const sample = DIAGNOSTICS.find(option => option.failedType === 'verify')!;
     const step = buildWorkDemo(1, 'local', 17, 'flat', true, false, false, sample).nodes[18];
-    expect(diagnosticEvidence(step, 'South depot', sample.id)).toEqual(jasmine.objectContaining({
+    expect(diagnosticEvidence(step, 'South depot', sample.id)).toEqual(expect.objectContaining({
       expected: 'South depot', actual: 'North depot', result: 'Mismatch',
     }));
   });

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildSubflowNode, buildWorkDemo, CHECKS_GROUP } from './work-demo-data';
 
 describe('Subflow progress', () => {
@@ -26,13 +27,13 @@ describe('Subflow progress', () => {
         .nodes[4].subgraph!.nodes[0];
       const group = sample(16.5);
       expect(group.id).toBe(CHECKS_GROUP);
-      expect(group.subgraph!.transitions).toHaveSize(count);
-      expect(group.activeChildNodeProgresses).toHaveSize(count);
-      expect(sample(16.75).activeChildNodeProgresses).toHaveSize(count - 1);
+      expect(group.subgraph!.transitions).toHaveLength(count);
+      expect(group.activeChildNodeProgresses).toHaveLength(count);
+      expect(sample(16.75).activeChildNodeProgresses).toHaveLength(count - 1);
       expect(sample(17.25).subgraph!.nodes[count].status).toBe('running');
       const stopped = sample(17, true).subgraph!.nodes;
       expect(stopped[1].status).toBe('failed');
-      expect(stopped.slice(2, count).every(node => node.status === 'complete')).toBeTrue();
+      expect(stopped.slice(2, count).every(node => node.status === 'complete')).toBe(true);
       expect(stopped[count].status).toBe('undone');
     }
   });

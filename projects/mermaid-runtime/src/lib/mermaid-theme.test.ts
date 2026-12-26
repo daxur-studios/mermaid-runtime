@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildMermaidRuntimeConfig, NODE_LABEL_CSS, NODE_LABEL_WRAP_WIDTH_PX, withNodeLabelLayout } from './mermaid-theme';
 
 describe('withNodeLabelLayout', () => {
@@ -19,7 +20,7 @@ describe('withNodeLabelLayout', () => {
   it('keeps the rest of the flowchart config', () => {
     const config = withNodeLabelLayout(buildMermaidRuntimeConfig('dark', false));
 
-    expect(config.flowchart?.htmlLabels).toBeTrue();
-    expect(config.flowchart?.useMaxWidth).toBeFalse();
+    expect(config.flowchart?.htmlLabels).toBe(true);
+    expect(config.flowchart?.useMaxWidth).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildGroupWrapLinks, chooseGroupsPerLine, computeGroupChainLevels, connectedGroupDirection, findIndependentGroupIds, predictArrangedSize, viewportAspectChanged } from './group-arrangement.utils';
 
 describe('group arrangement utils', () => {
@@ -68,9 +69,9 @@ describe('group arrangement utils', () => {
 
   it('ignores small viewport resizes', () => {
     const base = { width: 1600, height: 900 };
-    expect(viewportAspectChanged(null, base)).toBeTrue();
-    expect(viewportAspectChanged(base, { width: 1500, height: 880 })).toBeFalse();
-    expect(viewportAspectChanged(base, { width: 900, height: 900 })).toBeTrue();
-    expect(viewportAspectChanged(base, { width: 0, height: 0 })).toBeFalse();
+    expect(viewportAspectChanged(null, base)).toBe(true);
+    expect(viewportAspectChanged(base, { width: 1500, height: 880 })).toBe(false);
+    expect(viewportAspectChanged(base, { width: 900, height: 900 })).toBe(true);
+    expect(viewportAspectChanged(base, { width: 0, height: 0 })).toBe(false);
   });
 });
