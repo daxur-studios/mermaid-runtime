@@ -1,5 +1,4 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model, output, signal, untracked, viewChild } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { Subscription } from "rxjs";
 import mermaid from "mermaid";
 
@@ -602,7 +601,7 @@ const GRAPH_EDGE_ID_TO_INDEX = 2;
     "[attr.data-render-message]": "renderStatus().message ?? null",
     "[attr.data-zoom-band]": "zoomBand()",
   },
-  imports: [CommonModule, GraphCameraComponent, MinimapComponent, GraphBreadcrumbComponent, GraphBannerComponent],
+  imports: [GraphCameraComponent, MinimapComponent, GraphBreadcrumbComponent, GraphBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GraphCanvasComponent implements AfterViewInit {
