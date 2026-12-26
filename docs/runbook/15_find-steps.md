@@ -45,5 +45,7 @@ Plan: [Plan 019, runner review](../plans/019_runner-review.md) (camera and navig
 
 2026-12-26. **Code-verified.** `main` (Angular 22.3.4) is merged into the branch. Build, demo build, 222 library tests, 33 demo tests and the agent instruction check pass. The full browser run passed 113 and failed 4. Rerunning those 4 files, the branch failed 2 live preview tests in `browser-preview.spec.ts`; plain `main` failed the same 2 plus 2 page-load timeouts. The machine was busy with other work.
 
+**Code-verified.** After merging the [Vitest migration](00_index.md#vitest-migration), the step search tests run in Vitest. Both builds, 190 logic tests, 65 Karma tests and the 6 `find-steps` browser tests pass. The full browser suite was not rerun.
+
 **Open.** The two live preview tests fail on `main` too; cause unconfirmed. The demo script needs Stop Motion UI 0.8, newer than the installed package (`STOP_MOTION_UI_ROOT`).
 
