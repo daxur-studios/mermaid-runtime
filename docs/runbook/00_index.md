@@ -106,5 +106,16 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-24 | User: finished groups turn red when a later step fails; asked for the library to handle it | [Group status now follows inline steps by default](14_group-status.md) | User review of the Stopped run demo, then release |
 | 2026-12-24 | Combined [custom flowchart scenes](09_system-overview-mockup.md#2026-12-19--custom-flowchart-scenes) with main | A consuming app already runs a local build of that branch, so the next release must include it | User approval to land, then release and update the app's dependency |
 | 2026-12-24 | User asked for a flower and vine example of custom nodes | [Garden demo and Custom nodes menu](09_system-overview-mockup.md#2026-12-24--garden-example) | User review of the video, then land with the custom scenes |
+| 2026-12-26 | Angular 22 workspace trial | [Builds and Garden labels](#angular-22-trial) | Verify packaged consumers before changing peers |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
+
+## Angular 22 trial
+
+2026-12-26 · Pilot only · [Baseline](02_repository-baseline.md)
+
+**Code-verified.** Library and demo builds passed on 20 (2c9c755), 21 (5a36858) and 22 (6a9587c). The demo imports sibling source, so both demo configs use the projects directory as their root. The Angular 22 migration changed three test components to Eager. Keeping strict template checks exposed an untyped Garden template lookup. Compute the growth label alongside the state and reuse it for the button name and text.
+
+**Code-verified.** On 22, Chrome passed 210 library tests and 33 demo tests before the Garden fix. After the fix, all four TypeScript projects passed with 6.0.3 and separately with 7.1.2. The demo also built using an extracted partial Angular 20 library. All four Garden browser tests passed on that production build, including the accessible label after opening a bud.
+
+**Open.** Verify real consumer installs, coverage and the full end-to-end suite. The published package still declares Angular 20. Do not release the pilot build with those peers.
