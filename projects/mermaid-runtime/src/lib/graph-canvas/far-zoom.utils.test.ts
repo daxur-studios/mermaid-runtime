@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { MermaidRuntime } from '../task-graph-model';
 import { FAR_NAME_MAX_CHARS, nextZoomBand, resolveFarLabel, shortenNodeName } from './far-zoom.utils';
 

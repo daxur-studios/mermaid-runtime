@@ -884,10 +884,16 @@ Output lands in `dist/mermaid-runtime/`.
 
 ## Testing rendering and layout
 
-The workspace has separate library, demo and browser checks.
+During edits, use Node 22.12+ on the 22.x line and choose the smallest relevant check.
 
-- `npm run test:unit` runs the Angular/Karma component and render-stability tests.
-- `npm run test:demo` runs demo unit tests.
+- `npm run test:logic -- group-route-geometry` runs the matching Vitest file. Omit the filter for all logic tests.
+- `npm run test:affected` runs Vitest's experimental `--since-last-run` selection. The first run seeds the cache in this checkout. Subsequent runs select changed tests, tests that load changed modules and previous failures. An unchanged run can skip everything.
+- `npm run ng -- test mermaid-runtime --watch=false --browsers=ChromeHeadless --include=lib/graph-canvas/graph-canvas.component.spec.ts` targets a browser file relative to the project's source root. Set `CHROME_BIN` if the launcher cannot find Chrome.
+
+Use `*.test.ts` with explicit imports from `vitest` for Node logic. Keep TestBed, DOM, SVG and rendering checks in Jasmine `*.spec.ts` files under the project's `src` directory. The fast Vitest commands omit type checking and browser tests. Run the full check before merging, especially after config, dependency or shared changes.
+
+- `npm test` type-checks the logic tests and runs both projects' Vitest and ChromeHeadless suites. CI uses this command.
+- `npm run test:unit` runs the library tests. `npm run test:demo` runs the demo tests. Both type-check the shared logic tests.
 - `npm run check:consumer` after a build compiles both viewer types with the optional peer hidden.
 - `npm run test:e2e` starts the demo app and runs Playwright against the demo pages
   and the deterministic `/testing/layout-regression` route. Three local workers

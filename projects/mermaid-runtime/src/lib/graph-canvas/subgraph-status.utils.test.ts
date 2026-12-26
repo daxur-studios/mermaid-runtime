@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import type { MermaidRuntime } from '../task-graph-model';
 import { correctSubgraphStatuses, resolveSubgraphStatus } from './subgraph-status.utils';
 
@@ -52,7 +53,7 @@ describe('correctSubgraphStatuses', () => {
   });
 
   it('asks a resolver only about the level it is given', () => {
-    const lookup = jasmine.createSpy().and.callFake(() => ({ nodes: [node('self', 'complete')] }));
+    const lookup = vi.fn(() => ({ nodes: [node('self', 'complete')] }));
     expect(correctSubgraphStatuses({ nodes: [node('self', 'failed')] }, lookup).nodes[0].status).toBe('complete');
     expect(lookup).toHaveBeenCalledTimes(1);
   });

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { decodeBookmark, DemoBookmark, encodeBookmark, hasBookmarkPath } from './demo-bookmark';
 
 describe('demo camera links', () => {
@@ -29,9 +30,9 @@ describe('demo camera links', () => {
   it('walks only drillable nodes in the loaded graph', () => {
     const graph = { nodes: [{ id: 'a', title: 'A', status: 'complete', subgraph: {
       nodes: [{ id: 'b', title: 'B', status: 'complete' }] } }] };
-    expect(hasBookmarkPath(graph, [])).toBeTrue();
-    expect(hasBookmarkPath(graph, ['a'])).toBeTrue();
-    expect(hasBookmarkPath(graph, ['a', 'b'])).toBeFalse();
-    expect(hasBookmarkPath(graph, ['missing'])).toBeFalse();
+    expect(hasBookmarkPath(graph, [])).toBe(true);
+    expect(hasBookmarkPath(graph, ['a'])).toBe(true);
+    expect(hasBookmarkPath(graph, ['a', 'b'])).toBe(false);
+    expect(hasBookmarkPath(graph, ['missing'])).toBe(false);
   });
 });

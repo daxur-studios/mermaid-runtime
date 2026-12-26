@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { LayoutStabilityTracker, sameLayoutBounds } from './layout-stability';
 
 describe('LayoutStabilityTracker', () => {
@@ -24,7 +25,7 @@ describe('LayoutStabilityTracker', () => {
   });
 
   it('ignores subpixel jitter within the configured epsilon', () => {
-    expect(sameLayoutBounds(bounds, { x: 10.2, y: 19.8, width: 300.4, height: 199.7 }, 0.5)).toBeTrue();
-    expect(sameLayoutBounds(bounds, { ...bounds, height: 201 }, 0.5)).toBeFalse();
+    expect(sameLayoutBounds(bounds, { x: 10.2, y: 19.8, width: 300.4, height: 199.7 }, 0.5)).toBe(true);
+    expect(sameLayoutBounds(bounds, { ...bounds, height: 201 }, 0.5)).toBe(false);
   });
 });

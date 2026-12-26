@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildRandomDemo, FAILURE_REASONS, generateRandomFlow, hasActivity, previewMoment, readRandomLimit, withFailureTarget } from './random-demo-data';
 import { DEMO_NODE_KINDS } from './demo-node-kinds';
 
@@ -43,7 +44,7 @@ describe('Generated workflow fixtures', () => {
         expect(generateRandomFlow(seed, size)).toEqual(flow);
         const ids = new Set(flow.steps.map(step => step.id));
         expect(ids.size).toBe(flow.steps.length);
-        expect(flow.edges.every(edge => ids.has(edge.from) && ids.has(edge.to))).toBeTrue();
+        expect(flow.edges.every(edge => ids.has(edge.from) && ids.has(edge.to))).toBe(true);
         for (const step of flow.steps) {
           expect(DEMO_NODE_KINDS[step.type]?.icon).toBeTruthy();
           if (step.skipped || seen.has(step.type)) continue;
@@ -53,7 +54,7 @@ describe('Generated workflow fixtures', () => {
           const failures = flat.nodes.filter(node => node.status === 'failed');
           expect(failures.map(node => node.id)).toEqual([step.id]);
           expect(failures[0].error).toBe(FAILURE_REASONS[step.type]);
-          expect(flat.nodes.every(node => !target.blockedStepIds.has(node.id) || ['skipped', 'undone'].includes(node.status))).toBeTrue();
+          expect(flat.nodes.every(node => !target.blockedStepIds.has(node.id) || ['skipped', 'undone'].includes(node.status))).toBe(true);
           const compact = buildRandomDemo(target, target.failTick, 'subflows', true);
           expect(compact.nodes[step.phase].status).toBe('failed');
         }

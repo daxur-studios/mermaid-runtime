@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { offsetPolygonGeometry, readPolygonCentreInsets, type ShapePoint } from './shape-offset.utils';
 
 /** Mermaid's hexagon: flat top and bottom, a vertex at the middle of each side. */

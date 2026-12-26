@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import mermaid from 'mermaid';
 
 import { ensureMermaidConfigured } from './mermaid-config';
@@ -21,10 +22,18 @@ describe('ensureMermaidConfigured', () => {
     flowchart: { useMaxWidth: false, htmlLabels: false, curve: 'basis' },
   };
 
-  let initializeSpy: jasmine.Spy;
+  let initializeSpy: ReturnType<typeof mockInitialize>;
+
+  function mockInitialize() {
+    return vi.spyOn(mermaid, 'initialize').mockImplementation(() => {});
+  }
 
   beforeEach(() => {
-    initializeSpy = spyOn(mermaid, 'initialize');
+    initializeSpy = mockInitialize();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('re-applies a config after another caller replaced it (A, B, A)', () => {
@@ -33,9 +42,9 @@ describe('ensureMermaidConfigured', () => {
     ensureMermaidConfigured(configA);
 
     expect(initializeSpy).toHaveBeenCalledTimes(3);
-    expect(initializeSpy.calls.argsFor(0)).toEqual([configA]);
-    expect(initializeSpy.calls.argsFor(1)).toEqual([configB]);
-    expect(initializeSpy.calls.argsFor(2)).toEqual([configA]);
+    expect(initializeSpy.mock.calls[0]).toEqual([configA]);
+    expect(initializeSpy.mock.calls[1]).toEqual([configB]);
+    expect(initializeSpy.mock.calls[2]).toEqual([configA]);
   });
 
   it('skips initialize when the same config is applied again', () => {

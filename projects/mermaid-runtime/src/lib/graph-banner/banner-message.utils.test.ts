@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { RunSummary } from '../graph-canvas/run-summary.utils';
 import { describeRunResult, pickBannerMessage, type BannerInputs } from './banner-message.utils';
 
@@ -34,11 +35,11 @@ describe('pickBannerMessage', () => {
   });
 
   it('ranks the host message above navigation prompts', () => {
-    expect(pickBannerMessage(inputs({ hostMessage: { text: 'Deploying' }, outOfView: true }))).toEqual(jasmine.objectContaining({ kind: 'info', text: 'Deploying' }));
+    expect(pickBannerMessage(inputs({ hostMessage: { text: 'Deploying' }, outOfView: true }))).toEqual(expect.objectContaining({ kind: 'info', text: 'Deploying' }));
   });
 
   it('offers back-to-graph before re-center-on-running', () => {
-    expect(pickBannerMessage(inputs({ outOfView: true, followPaused: true }))).toEqual(jasmine.objectContaining({ id: 'back-to-graph', action: 'fit' }));
-    expect(pickBannerMessage(inputs({ followPaused: true }))).toEqual(jasmine.objectContaining({ id: 'recenter-running', action: 'resume-follow' }));
+    expect(pickBannerMessage(inputs({ outOfView: true, followPaused: true }))).toEqual(expect.objectContaining({ id: 'back-to-graph', action: 'fit' }));
+    expect(pickBannerMessage(inputs({ followPaused: true }))).toEqual(expect.objectContaining({ id: 'recenter-running', action: 'resume-follow' }));
   });
 });

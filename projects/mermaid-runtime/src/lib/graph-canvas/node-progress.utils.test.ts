@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'vitest';
 import { composeNodeReadout, computeProgressBadgeBox, isSettledNodeStatus, selectVisibleNodeProgress } from './node-progress.utils';
 import { offsetPolygonGeometry, offsetRectGeometry } from './shape-offset.utils';
 
 describe('node progress utils', () => {
   it('treats complete, failed and skipped as settled, and host statuses as not', () => {
-    expect(['complete', 'failed', 'skipped'].every(isSettledNodeStatus)).toBeTrue();
-    expect(['running', 'undone', 'queued'].some(isSettledNodeStatus)).toBeFalse();
+    expect(['complete', 'failed', 'skipped'].every(isSettledNodeStatus)).toBe(true);
+    expect(['running', 'undone', 'queued'].some(isSettledNodeStatus)).toBe(false);
   });
 
   it('hides every ring on a finished node by default', () => {

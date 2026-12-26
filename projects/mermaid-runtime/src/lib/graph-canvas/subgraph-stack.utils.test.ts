@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { MermaidRuntime } from '../task-graph-model';
 import {
   SUBGRAPH_STACK_MAX_CARDS,
@@ -7,6 +8,11 @@ import {
   computeSubgraphStackReservedHeight,
   type SubgraphStackFrontRect,
 } from './subgraph-stack.utils';
+
+/** Round the centring error to hundredths of a pixel before comparing it. */
+const HUNDREDTHS_PER_PX = 100;
+/** Match the previous inclusive 0.05 px tolerance despite floating-point noise. */
+const MAX_CENTER_OFFSET_HUNDREDTHS = 5;
 
 const TEST_STATUS_STYLES: MermaidRuntime.StatusStyleMap = {
   running: { className: 'running' },
@@ -93,7 +99,8 @@ describe('subgraph-stack.utils', () => {
       const frontCenterX = frontRect.x + frontRect.width / 2;
 
       for (const card of cards) {
-        expect(card.x + card.width / 2).toBeCloseTo(frontCenterX, 1);
+        const offset = Math.abs(card.x + card.width / 2 - frontCenterX);
+        expect(Math.round(offset * HUNDREDTHS_PER_PX)).toBeLessThanOrEqual(MAX_CENTER_OFFSET_HUNDREDTHS);
         expect(card.width).toBeGreaterThanOrEqual(frontRect.width * SUBGRAPH_STACK_MIN_WIDTH_RATIO - 0.2);
         expect(card.width).toBeLessThan(frontRect.width);
       }
