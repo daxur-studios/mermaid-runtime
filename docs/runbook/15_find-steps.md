@@ -47,5 +47,7 @@ Plan: [Plan 019, runner review](../plans/019_runner-review.md) (camera and navig
 
 **Code-verified.** After merging the [Vitest migration](00_index.md#vitest-migration), the step search tests run in Vitest. Both builds, 190 logic tests, 65 Karma tests and the 6 `find-steps` browser tests pass. The full browser suite was not rerun.
 
-**Open.** The two live preview tests fail on `main` too; cause unconfirmed. The demo script needs Stop Motion UI 0.8, newer than the installed package (`STOP_MOTION_UI_ROOT`).
+**Code-verified.** The live preview failures came from machine load, not the preview or this feature. The preview stops itself if the first screenshot takes 12 seconds or a later one is 5 seconds old. With other jobs holding the CPU at about 100%, those limits expired and a different test failed each time. Run alone, both tests passed 3 out of 3. A lone browser reached its first screenshot in under a second. The limits and tests are unchanged. Run `browser-preview.spec.ts` without other heavy jobs before treating a failure as a bug.
+
+**Open.** The demo script needs Stop Motion UI 0.8, newer than the installed package (`STOP_MOTION_UI_ROOT`).
 
