@@ -7,11 +7,11 @@ inspector sidebar, and a pluggable ref-loader seam.
 ## Install
 
 ```bash
-npm install @daxur-studios/mermaid-runtime
+pnpm add @daxur-studios/mermaid-runtime
 ```
 
-Peer dependencies: `@angular/common`, `@angular/core` (`^20.3.0`), `@angular/cdk` (`^20.0.0`),
-`@angular/material` (`^20.0.0`), `mermaid` (`^11.16.0`) and `rxjs` (`~7.8.0`). Both viewers
+Peer dependencies: `@angular/common`, `@angular/core` (`^22.0.0`), `@angular/cdk` (`^22.0.0`),
+`@angular/material` (`^22.0.0`), `mermaid` (`^11.16.0`) and `rxjs` (`~7.8.0`). Both viewers
 use Mermaid directly. Neither requires `ngx-markdown`.
 
 ## Upgrading to 0.3.0

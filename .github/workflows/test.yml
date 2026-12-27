@@ -16,16 +16,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - run: npm ci
-      - run: npm run check:agent-instructions
-      - run: npx playwright install chromium
-      - run: npm run build
-      - run: npm run check:consumer
-      - run: npm run demo:build
-      - run: npm test
-      - run: npm run test:e2e
+      - run: corepack enable
+      - run: corepack prepare pnpm@11.7.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:agent-instructions
+      - run: pnpm exec playwright install chromium
+      - run: pnpm run build
+      - run: pnpm run check:consumer
+      - run: pnpm run demo:build
+      - run: pnpm test
+      - run: pnpm run test:e2e
 
       - name: Upload Playwright artifacts
         if: always()

@@ -114,6 +114,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-26 | [Vitest migration](#vitest-migration) | 180 Node and 63 Chrome tests passed. CI runs both together. | Keep affected runs local to edits and run the full gate before merging |
 | 2026-12-27 | [Optional case timings](#optional-case-timings) | Recorded each executed test once | Keep default output |
 | 2026-12-27 | [Vitest browser tests](#vitest-browser-tests) | Migrated 65 Chromium tests and covered two late preview renders | Keep end-to-end checks separate |
+| 2026-12-27 | [Angular 22 package](#angular-22-package) | Aligned peer metadata, pnpm commands and CI | Verify remote CI before release |
 | 2026-12-27 | Traced the live preview test failures | [Machine load, not a bug](15_find-steps.md#angular-22-merge-check) · both tests pass 3 out of 3 when run alone | None |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
@@ -171,3 +172,9 @@ Process times exclude queue waits. The 180 tests together took 4.56–5.92 s in 
 ## Optional case timings
 
 **Code-verified.** Set `VITEST_TIMING_REPORTER` to add a reporter alongside the default in Node and both Angular test targets. The test queue recorded 190 Node and 67 library Chromium cases with their source files. The demo has no browser specs yet.
+
+## Angular 22 package
+
+**Code-verified.** The workspace already used Angular 22. The library still requested Angular 20. The local package now requests Angular 22 and optional ngx-markdown 22.1. A frozen pnpm install, library and demo builds, consumer compilation without ngx-markdown, instruction sync check, and Vitest in Node (190) and Chromium (67) passed locally.
+
+**Open.** Publishing, hosted CI and the separate Playwright end-to-end suite were outside this check.

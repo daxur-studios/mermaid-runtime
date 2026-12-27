@@ -4,12 +4,12 @@
 
 Shared rules for every coding agent working in this repo: **Claude Code**, **Codex**, **GitHub Copilot**, **Cursor** and **Antigravity (`agy`)**.
 
-`@daxur-studios/mermaid-runtime` is a public Angular 20 library that renders live task graphs (Mermaid flowcharts with pan/zoom, status colours, groups, drill-down, replay and previews). The repo holds the library, a demo app and the tests.
+`@daxur-studios/mermaid-runtime` is a public Angular 22 library that renders live task graphs (Mermaid flowcharts with pan/zoom, status colours, groups, drill-down, replay and previews). The repo holds the library, a demo app and the tests.
 
 | Path | What it is |
 | --- | --- |
 | `projects/mermaid-runtime/` | The library. Public surface: `src/public-api.ts` |
-| `projects/demo/` | Demo app (`npm run demo`), also the Playwright test host |
+| `projects/demo/` | Demo app (`pnpm run demo`), also the Playwright test host |
 | `e2e/` | Playwright browser tests |
 | `docs/runbook/`, `docs/plans/` | What happened and what's next (see below) |
 | `.claude/agents/use-mermaid-runtime.md` | Guide for agents **consuming** the library in another app |
@@ -26,7 +26,7 @@ Shared rules for every coding agent working in this repo: **Claude Code**, **Cod
 | [`docs/agent-standards.md`](docs/agent-standards.md) | Everyone | Naming, JSDoc, constants, terminology |
 | [`docs/angular-standards.md`](docs/angular-standards.md) | Everyone | Angular and styling rules |
 
-After editing `AGENTS.md` or `.claude/agents/*.md`, run `npm run sync:agent-instructions`. Keep the source and generated files together in any permitted commit. CI runs `npm run check:agent-instructions` and fails when a copy is stale.
+After editing `AGENTS.md` or `.claude/agents/*.md`, run `pnpm run sync:agent-instructions`. Keep the source and generated files together in any permitted commit. CI runs `pnpm run check:agent-instructions` and fails when a copy is stale.
 
 ## Before you edit
 
@@ -53,18 +53,18 @@ The full convention is in the [runbook index](docs/runbook/00_index.md#working-c
 - **Public API** is only what `src/public-api.ts` exports. Data types live in the `MermaidRuntime` namespace (`task-graph-model.ts`). Selectors use the `mr-` prefix.
 - **Additive by default.** New behaviour arrives as an input with a safe default. If a default changes existing hosts' output, say so in the runbook entry and the README.
 - **When the public API changes**, update the [README](README.md) and `.claude/agents/use-mermaid-runtime.md` in the same change, then run the sync.
-- **Show it in the demo.** New capabilities get a demo page or control, so the user can try them at `npm run demo`.
+- **Show it in the demo.** New capabilities get a demo page or control, so the user can try them at `pnpm run demo`.
 - **Status updates never re-render Mermaid**: they toggle classes on the existing SVG. Only structural changes (nodes, edges, groups, direction, arrangement) re-render.
 
 ## Validate
 
 | Command | When |
 | --- | --- |
-| `npm run build` | Every library change |
-| `npm run demo:build` | Demo or public API changes |
-| `npm run test:unit` | Every library change ([Vitest in Node and headless Chromium](README.md#testing-rendering-and-layout)) |
-| `npm run test:e2e` | Rendering, layout, camera or navigation changes (Playwright starts the demo itself) |
-| `npm run check:agent-instructions` | After touching agent instruction files |
+| `pnpm run build` | Every library change |
+| `pnpm run demo:build` | Demo or public API changes |
+| `pnpm run test:unit` | Every library change ([Vitest in Node and headless Chromium](README.md#testing-rendering-and-layout)) |
+| `pnpm run test:e2e` | Rendering, layout, camera or navigation changes (Playwright starts the demo itself) |
+| `pnpm run check:agent-instructions` | After touching agent instruction files |
 
 - Report results as they are: failing tests with their output, skipped steps as skipped.
 - Rendering waits on `requestAnimationFrame`. A hidden or background browser pane never fires it, so renders stall in "settling". Check visuals with headless Playwright instead.
@@ -76,7 +76,7 @@ The full convention is in the [runbook index](docs/runbook/00_index.md#working-c
 
 ## Consumers
 
-The main consumer is **Daxur Daemon** (Angular 20, zoneless). It installs a packed tarball via `npm run deploy` (consumer path in the gitignored `scripts/deploy.local.json`). Before changing a default or removing an API, search the consumer's usage and note the impact in the runbook. Daemon parts that may move into this library are tracked in [plan 09](docs/plans/09_daemon-extraction-candidates.md).
+The main consumer is **Daxur Daemon** (zoneless). It installs a packed tarball via `pnpm run deploy` (consumer path in the gitignored `scripts/deploy.local.json`). Before changing a default or removing an API, search the consumer's usage and note the impact in the runbook. Daemon parts that may move into this library are tracked in [plan 09](docs/plans/09_daemon-extraction-candidates.md).
 
 ## Git safety — never destroy uncommitted work
 

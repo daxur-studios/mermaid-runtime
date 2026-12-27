@@ -1,6 +1,6 @@
 # Angular standards
 
-**Applies to:** `projects/mermaid-runtime/` (the library) and `projects/demo/` (the demo app). Angular 20.
+**Applies to:** `projects/mermaid-runtime/` (the library) and `projects/demo/` (the demo app). Angular 22.
 
 Adapted from Daxur Daemon's `docs/angular-standards.md` on 2026-10-05: rules 1–8 match it, so code moves between the two repos without rework. Rules 9–11 are specific to this library.
 
@@ -34,7 +34,7 @@ Use `inject()`, not constructor injection. Clean up with `DestroyRef` / `takeUnt
 
 ## Rule 6 — Components and files
 
-- Standalone (the Angular 20 default; don't write `standalone: true`).
+- Standalone (the Angular 22 default; don't write `standalone: true`).
 - **Separate `.ts`, `.html` and `.scss` files.** No inline `template` or `styles`. (Five older demo pages are inline; split them when you change them.)
 - Library components use `ChangeDetectionStrategy.OnPush` and the `mr-` selector prefix.
 - Host bindings go in the `host` object, not `@HostBinding` / `@HostListener`.

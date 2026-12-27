@@ -15,20 +15,18 @@ output. See [jump to failure and search](#jump-to-failure-and-search).
 ## Upgrade to 0.3.0
 
 ```bash
-npm install @daxur-studios/mermaid-runtime@0.3.0
+pnpm add @daxur-studios/mermaid-runtime@0.3.0
 ```
 
-Required [peers](#installation) are unchanged. For an agent working in your app, point it to
+The workspace now targets Angular 22. See the [current peers](#installation) for local builds. For an agent working in your app, point it to
 `node_modules/@daxur-studios/mermaid-runtime/skills/mermaid-runtime/SKILL.md`
 or the [source skill](projects/mermaid-runtime/.agents/skills/mermaid-runtime/SKILL.md).
 
-Run the install inside your Angular 20 app. If npm reports `ERESOLVE` mentioning
-`@angular/forms@21`, align `@angular/forms` and `@angular/platform-browser` with
-the app's `@angular/core` and `@angular/common` version before retrying.
+Keep Angular framework packages on the same version. Published releases may have different peers.
 
 Coming from 0.2.0, existing templates keep working. To display screenshots, animated GIFs
 or recorded video in cards and sidebars, import [`MediaPreviewComponent`](#media-previews).
-Your runner supplies the media. No peer upgrades are required.
+Your runner supplies the media.
 
 ### Upgrade from 0.1.0 to 0.2.0
 
@@ -56,13 +54,13 @@ Draft plans are not implemented capabilities.
 
 Coding agents (Claude Code, Codex, Copilot, Cursor, Antigravity) follow [`AGENTS.md`](AGENTS.md),
 which links the [agent](docs/agent-standards.md) and [Angular](docs/angular-standards.md) standards.
-Edit `AGENTS.md` or `.claude/agents/*.md` only, then run `npm run sync:agent-instructions`;
+Edit `AGENTS.md` or `.claude/agents/*.md` only, then run `pnpm run sync:agent-instructions`;
 CI fails if the generated copies are stale.
 
 Start with the [runner review](docs/engineering-records/019_runner-review.md)
 for known issues and [plan 019](docs/plans/019_runner-review.md) for proposed changes.
 
-Run `npm run demo` and open [Trip E2E](http://localhost:4200/workflows/trip).
+Run `pnpm run demo` and open [Trip E2E](http://localhost:4200/workflows/trip).
 Choose **SQL timeout**, run the simulation and double-click **Parallel synchronization**
 to see the successful message wait alongside the failed database poll. Select the poll
 to inspect the reason. To see real Chromium screenshots, try the
@@ -98,17 +96,17 @@ Links open at the beginning of the simulation. Zoom, drill-down, timing and adva
 ## Installation
 
 ```bash
-npm install @daxur-studios/mermaid-runtime
+pnpm add @daxur-studios/mermaid-runtime
 ```
 
 Peer dependencies you need in your project:
 
 ```json
 {
-  "@angular/common": "^20.3.0",
-  "@angular/core": "^20.3.0",
-  "@angular/cdk": "^20.0.0",
-  "@angular/material": "^20.0.0",
+  "@angular/common": "^22.0.0",
+  "@angular/core": "^22.0.0",
+  "@angular/cdk": "^22.0.0",
+  "@angular/material": "^22.0.0",
   "mermaid": "^11.16.0",
   "rxjs": "~7.8.0"
 }
@@ -775,9 +773,9 @@ With the demo open and Playwright Chromium available locally, run this in anothe
 terminal. Pass the exact local origin if you use a different host or port.
 
 ```sh
-npm run demo:browser
+pnpm run demo:browser
 # Example for a demo using a different port
-npm run demo:browser -- http://127.0.0.1:4201
+pnpm run demo:browser http://127.0.0.1:4201
 ```
 
 Open the Trip URL printed by the helper. Double-click **Feature readiness** to
@@ -906,15 +904,15 @@ The private [local capture archive](docs/local-packages.md) is optional for
 building and testing. For narrated videos, restore the exact archive in
 `ignore/packages/` before workspace installation. Capture also uses Chromium,
 ffmpeg, ffprobe and local Kokoro speech through the configured CLI.
-Run `npm run capture:check`, then `npm run capture:walkthrough`,
-`npm run capture:random` or `npm run capture:titles`. Each run creates an isolated folder under
+Run `pnpm run capture:check`, then `pnpm run capture:walkthrough`,
+`pnpm run capture:random` or `pnpm run capture:titles`. Each run creates an isolated folder under
 `ignore/stop-motion-runs/` with the MP4, contact sheet and transcript. Local review
 exports can be kept in `artifacts/videos/`.
 
 ```bash
 cd /path/to/mermaid-runtime
-npm install
-npm run build  # runs: ng build mermaid-runtime
+pnpm install --frozen-lockfile
+pnpm run build  # runs: ng build mermaid-runtime
 ```
 
 Output lands in `dist/mermaid-runtime/`.
@@ -923,35 +921,35 @@ Output lands in `dist/mermaid-runtime/`.
 
 During edits, use Node 22.12+ on the 22.x line and choose the smallest relevant check.
 
-- `npm run test:logic -- group-route-geometry` runs the matching Vitest file. Omit the filter for all logic tests.
-- `npm run test:affected` runs Vitest's experimental `--since-last-run` selection. The first run seeds the cache in this checkout. Subsequent runs select changed tests, tests that load changed modules and previous failures. An unchanged run can skip everything.
-- `npm run ng -- test mermaid-runtime --watch=false --include=lib/graph-canvas/graph-canvas.component.spec.ts` targets a browser file relative to the project's source root. The Angular test builder uses Vitest with Playwright’s headless Chromium. Install the matching browser as in CI before the first run.
+- `pnpm run test:logic group-route-geometry` runs the matching Vitest file. Omit the filter for all logic tests.
+- `pnpm run test:affected` runs Vitest's experimental `--since-last-run` selection. The first run seeds the cache in this checkout. Subsequent runs select changed tests, tests that load changed modules and previous failures. An unchanged run can skip everything.
+- `pnpm run ng test mermaid-runtime --watch=false --include=lib/graph-canvas/graph-canvas.component.spec.ts` targets a browser file relative to the project's source root. The Angular test builder uses Vitest with Playwright’s headless Chromium. Install the matching browser as in CI before the first run.
 
 Import test helpers from `vitest` in both suites. Use `*.test.ts` for Node logic and `*.spec.ts` under the project's `src` directory for TestBed, DOM, SVG and rendering checks. The logic and affected commands omit type checking and browser tests. Run the full check before merging, especially after config, dependency or shared changes.
 
-- `npm test` type-checks the logic tests and runs Vitest in Node and Chromium for both projects. CI uses this command.
-- `npm run test:unit` runs the library tests. `npm run test:demo` runs the demo tests. Both type-check the shared logic tests.
-- `npm run check:consumer` after a build compiles both viewer types with the optional peer hidden.
-- `npm run test:e2e` starts the demo app and runs Playwright against the demo pages
+- `pnpm test` type-checks the logic tests and runs Vitest in Node and Chromium for both projects. CI uses this command.
+- `pnpm run test:unit` runs the library tests. `pnpm run test:demo` runs the demo tests. Both type-check the shared logic tests.
+- `pnpm run check:consumer` after a build compiles both viewer types with the optional peer hidden.
+- `pnpm run test:e2e` starts the demo app and runs Playwright against the demo pages
   and the deterministic `/testing/layout-regression` route. Three local workers
   leave room for the live checks to launch a second browser. CI uses one worker.
-- `npm run test:e2e -- media-previews.spec.ts browser-preview.spec.ts` checks GIF
+- `pnpm run test:e2e media-previews.spec.ts browser-preview.spec.ts` checks GIF
   animation, video playback across tabs and sidebar moves, and live Playwright screenshots.
-- `npm run test:regression` runs both unit targets and Playwright.
-- `npm run test:e2e -- random-graph.spec.ts` runs fixed and fresh generated cases.
+- `pnpm run test:regression` runs both unit targets and Playwright.
+- `pnpm run test:e2e random-graph.spec.ts` runs fixed and fresh generated cases.
   Set `GRAPH_ROUNDS` to increase the five fresh large graphs in the loop.
-  Use `npx --no-install playwright show-report` for the seeded screenshot attachments.
+  Use `pnpm exec playwright show-report` for the seeded screenshot attachments.
   Bounds, node counts, icons and outcomes are asserted independently of the images.
-- `npm run test:e2e -- random-previews.spec.ts` checks concurrent steps across
+- `pnpm run test:e2e random-previews.spec.ts` checks concurrent steps across
   sizes and layouts. Set `PREVIEW_ROUNDS` to add consecutive seeds starting at zero.
   Run `node scripts/preview-gallery.mjs` afterwards and open `artifacts/graphs/previews.html`
   to compare saved screenshots. Pass the local demo origin as the first argument
   if it differs from `http://localhost:4200`. The gallery includes previous captures.
 
-Install Playwright's Chromium build once after `npm install`:
+Install Playwright's Chromium build once after `pnpm install`:
 
 ```bash
-npx playwright install chromium
+pnpm exec playwright install chromium
 ```
 
 The browser suite samples every animation frame during direction changes and
@@ -963,8 +961,8 @@ Playwright report, screenshots, video, trace, and sampled DOM diagnostics.
 For interactive debugging:
 
 ```bash
-npm run test:e2e:ui
-npm run test:e2e:debug
+pnpm run test:e2e:ui
+pnpm run test:e2e:debug
 ```
 
 ## Local development (build → pack → deploy)
@@ -978,8 +976,8 @@ consumer, patch its lockfile integrity, reinstall, and verify the built package
 contains the expected `mr-*` selectors:
 
 ```bash
-npm run deploy                       # uses scripts/deploy.local.json if present
-npm run deploy -- -ConsumerDir <path>  # or pass it explicitly
+pnpm run deploy                       # uses scripts/deploy.local.json if present
+pnpm run deploy -ConsumerDir <path>  # or pass it explicitly
 ```
 
 Create `scripts/deploy.local.json` (gitignored) for local convenience:

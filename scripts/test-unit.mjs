@@ -4,7 +4,7 @@ import { globSync } from 'node:fs';
 const projects = ['mermaid-runtime', 'demo'];
 const [project, ...extra] = process.argv.slice(2);
 if (extra.length || (project && !projects.includes(project))) {
-  throw new Error('Expected mermaid-runtime or demo. Use npm run test:logic -- <file> for a focused run.');
+  throw new Error('Expected mermaid-runtime or demo. Use pnpm run test:logic <file> for a focused run.');
 }
 
 function run(tool, ...args) {
