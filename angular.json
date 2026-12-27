@@ -28,6 +28,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "runner": "vitest",
+            "runnerConfig": "vitest.browser.config.mts",
             "browsers": [
               "ChromiumHeadless"
             ],
@@ -135,6 +136,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "runner": "vitest",
+            "runnerConfig": "vitest.browser.config.mts",
             "browsers": [
               "ChromiumHeadless"
             ],
