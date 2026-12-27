@@ -133,21 +133,30 @@ test('switching live preview surfaces keeps one check and one image', async ({ p
   }
 });
 
-test('an immediate retry waits for the cancelled browser and starts a fresh preview on the same node', async ({ page, baseURL }) => {
+test('an immediate retry waits for the cancelled page, then reuses the browser for a fresh preview on the same node', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let release!: () => void;
   const closing = new Promise<void>(resolve => { release = resolve; });
   let launches = 0;
+  let contexts = 0;
   let closes = 0;
+  let browserClosed = false;
   const server = await openTrip(page, baseURL!, async options => {
-    const first = ++launches === 1;
+    launches++;
     const browser = await chromium.launch(options);
     return {
-      newPage: browser.newPage.bind(browser),
-      close: async () => {
-        if (first) await closing;
-        await browser.close();
-        closes++;
+      isConnected: () => browser.isConnected(),
+      close: () => { browserClosed = true; return browser.close(); },
+      newContext: async contextOptions => {
+        const first = ++contexts === 1;
+        const context = await browser.newContext(contextOptions);
+        const close = context.close.bind(context);
+        context.close = async () => {
+          if (first) await closing;
+          await close();
+          closes++;
+        };
+        return context;
       },
     };
   });
@@ -170,7 +179,7 @@ test('an immediate retry waits for the cancelled browser and starts a fresh prev
     await expect(page.getByText('Opening Chromium…')).toBeVisible();
     await expect(heading).not.toHaveAttribute('data-preview-id', firstId!);
     await expect(page.locator('.live-screen img')).toHaveCount(0);
-    expect(launches).toBe(1);
+    expect(contexts).toBe(1);
 
     // A second caller cannot take the retry's reserved slot.
     const response = await fetch('http://127.0.0.1:' + checkPort(server) + '/check?headed=0', {
@@ -179,53 +188,19 @@ test('an immediate retry waits for the cancelled browser and starts a fresh prev
     expect(await response.text()).toContain('event: busy');
     release();
     await expect(bubble.getByRole('img', { name: 'Open trip entry' })).toBeVisible({ timeout: 12_000 });
-    expect(launches).toBe(2);
+    expect(launches).toBe(1);
+    expect(contexts).toBe(2);
     expect(closes).toBe(1);
     await expect(page.getByText('Browser check passed.')).toBeVisible({ timeout: 10_000 });
-    // The result does not wait for Chromium to exit.
-    await expect.poll(() => closes, { timeout: 15_000 }).toBe(2);
+    expect(closes).toBe(2);
     await expect(heading).toHaveCount(0);
     expect(await waitForStableGraph(page)).toBe(generation);
   } finally {
     release();
     server.close();
   }
-});
-
-test('a pass is reported before a slow browser shutdown, and the next check still waits for it', async ({ baseURL }) => {
-  let release!: () => void;
-  const closing = new Promise<void>(resolve => { release = resolve; });
-  let launches = 0;
-  let closes = 0;
-  const server = await startTripBrowser(baseURL!, async options => {
-    launches++;
-    const browser = await chromium.launch(options);
-    return {
-      newPage: browser.newPage.bind(browser),
-      close: async () => {
-        await closing;
-        await browser.close();
-        closes++;
-      },
-    };
-  });
-  const check = () => fetch('http://127.0.0.1:' + checkPort(server) + '/check?headed=0', {
-    headers: { Origin: baseURL!, Accept: 'text/event-stream' }, signal: AbortSignal.timeout(12_000),
-  });
-  try {
-    expect(await (await check()).text()).toContain('event: passed');
-    expect(closes).toBe(0);
-    const next = await check();
-    expect(launches).toBe(1);
-    release();
-    const events = await next.text();
-    expect(events).not.toContain('event: busy');
-    expect(events).toContain('event: passed');
-    expect(launches).toBe(2);
-  } finally {
-    release();
-    server.close();
-  }
+  // Nothing is left running once the helper stops.
+  await expect.poll(() => browserClosed).toBe(true);
 });
 
 test('a delayed frame and result cannot revive an expired attempt or overwrite its retry', async ({ page }) => {

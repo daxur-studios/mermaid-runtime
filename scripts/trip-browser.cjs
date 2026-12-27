@@ -51,20 +51,20 @@ async function checkTrip(page, send, signal) {
   await capture('Verify route availability');
 }
 
-/** Always release the browser, even if cancellation interrupts launch. Report a pass first, since shutdown can be slow. */
-async function runCheck(launch, headless, send, signal, onPassed) {
+/** Run in a fresh context and close only that. Exiting Chromium can take many seconds on Windows. */
+async function runCheck(getBrowser, headless, send, signal) {
   signal.throwIfAborted();
-  const browser = await launch({ headless, timeout: CHECK_TIMEOUT_MS });
+  const browser = await getBrowser(headless);
+  signal.throwIfAborted();
+  const context = await browser.newContext({ viewport: { width: 512, height: 320 }, offline: true });
   let closing;
-  const close = () => closing ??= browser.close();
+  const close = () => closing ??= context.close();
   // The finally block below handles any close error, including on abort.
   const interrupt = () => { void close().catch(() => {}); };
   try {
     signal.throwIfAborted();
     signal.addEventListener('abort', interrupt, { once: true });
-    const page = await browser.newPage({ viewport: { width: 512, height: 320 }, offline: true });
-    await checkTrip(page, send, signal);
-    onPassed();
+    await checkTrip(await context.newPage(), send, signal);
   } finally {
     signal.removeEventListener('abort', interrupt);
     await close();
@@ -72,14 +72,24 @@ async function runCheck(launch, headless, send, signal, onPassed) {
 }
 
 /**
- * Serve one ephemeral, origin-bound stream at a time. Tests can hold browser shutdown open.
+ * Serve one ephemeral, origin-bound stream at a time. Checks share one browser per mode until the server closes.
  * @param {string} origin
- * @param {(options: import('@playwright/test').LaunchOptions) => Promise<Pick<import('@playwright/test').Browser, 'newPage' | 'close'>>} [launch]
+ * @param {(options: import('@playwright/test').LaunchOptions) => Promise<Pick<import('@playwright/test').Browser, 'newContext' | 'close' | 'isConnected'>>} [launch]
  */
 async function startTripBrowser(origin, launch = options => chromium.launch(options)) {
   const url = new URL(origin);
   if (url.protocol !== 'http:' || !/^(?:127[.]0[.]0[.]1|(?:[a-z0-9-]+[.])*localhost)$/.test(url.hostname) ||
       url.origin !== origin) throw new Error('Expected a local demo origin, e.g. http://localhost:4200');
+
+  const browsers = new Map();
+  /** Reuse the open browser, or launch one if there is none, it failed to start or its window was closed. */
+  async function getBrowser(headless) {
+    const open = await browsers.get(headless)?.catch(() => null);
+    if (open?.isConnected()) return open;
+    const opening = launch({ headless, timeout: CHECK_TIMEOUT_MS });
+    browsers.set(headless, opening);
+    return opening;
+  }
 
   let active = null;
   const server = createServer(async (request, response) => {
@@ -97,7 +107,7 @@ async function startTripBrowser(origin, launch = options => chromium.launch(opti
     response.flushHeaders();
     const send = (event, data) => response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     const previous = active;
-    if (previous && !previous.finished && !previous.signal.aborted) {
+    if (previous && !previous.signal.aborted) {
       send('busy', {});
       response.end();
       return;
@@ -107,27 +117,27 @@ async function startTripBrowser(origin, launch = options => chromium.launch(opti
     const { signal } = controller;
     const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     response.on('close', () => controller.abort());
-    const check = { signal, finished: false };
-    const finish = result => {
-      check.finished = true;
-      if (!response.destroyed) send(result, {});
-      response.end();
-    };
-    // A new check can arrive while Chromium from a finished or cancelled one is closing.
-    // Reserve the single slot now, then wait for that browser to exit before launch.
-    check.done = Promise.resolve(previous?.done)
-      .then(() => runCheck(launch, request.url.endsWith('0'), send, signal, () => finish('passed')))
-      .catch(error => {
-        if (check.finished) console.error('Trip browser did not close:', error.message);
-        else {
-          if (!response.destroyed) console.error('Trip check failed:', error.message);
-          finish('failed');
-        }
+    // A rapid retry can arrive while the cancelled attempt is closing its page.
+    // Reserve the single slot now, then wait for that before starting.
+    const done = Promise.resolve(previous?.done)
+      .then(() => runCheck(getBrowser, request.url.endsWith('0'), send, signal))
+      .then(() => signal.throwIfAborted())
+      .then(() => 'passed', error => {
+        if (!response.destroyed) console.error('Trip check failed:', error.message);
+        return 'failed';
       });
-    active = check;
-    await check.done;
-    clearTimeout(timer);
-    if (active === check) active = null;
+    active = { signal, done };
+    try {
+      const result = await done;
+      if (!response.destroyed) send(result, {});
+    } finally {
+      clearTimeout(timer);
+      if (active?.signal === signal) active = null;
+      response.end();
+    }
+  });
+  server.on('close', () => {
+    for (const opening of browsers.values()) opening.then(browser => browser.close()).catch(() => {});
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);

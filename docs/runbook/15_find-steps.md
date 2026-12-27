@@ -47,16 +47,11 @@ Plan: [Plan 019, runner review](../plans/019_runner-review.md) (camera and navig
 
 **Code-verified.** After merging the [Vitest migration](00_index.md#vitest-migration), the step search tests run in Vitest. Both builds, 190 logic tests, 65 Karma tests and the 6 `find-steps` browser tests pass. The full browser suite was not rerun.
 
-**Code-verified.** The live preview failures had two causes, neither in this feature:
+**Code-verified.** The live preview failures came from the [helper](../../scripts/trip-browser.cjs), not this feature. It launched a new Chromium for every check and waited for the old one to exit. On a busy Windows machine, a blank Chromium took 2 to 23 seconds to exit, so a passed check or an immediate retry could run past the preview's 5 and 12 second limits. The earlier "machine load" explanation was incomplete: the tests themselves measured about 2 to 3% of the CPU.
 
-- **Machine load.** The preview stops itself if the first screenshot takes 12 seconds or a later one is 5 seconds old. With the CPU at about 100%, those limits expired.
-- **Slow browser shutdown.** The [helper](../../scripts/trip-browser.cjs) reported a pass only after Chromium had closed. Closing took up to 3.3 seconds in a passing run, and about 3.5 seconds remain before the last screenshot expires. A slow close could turn a pass into "Preview expired".
-
-The helper now reports a pass first, then closes the browser. The next check still waits for that browser to exit. A new test in `browser-preview.spec.ts` holds shutdown open. It timed out before the change. The time limits are unchanged, so heavy load can still expire a preview.
+The helper now keeps one browser per mode (headless or headed) until it stops, and gives each check a fresh context. Closing a context took 6 to 17 ms. The time limits are unchanged. The live preview file passed 14 of 14 (every test twice, two workers) with the CPU at 100% throughout. Headed mode was not rerun.
 
 **Code-verified.** The other 110 browser tests passed on `b49d03c`, with the packages from its pnpm lockfile.
-
-**Open.** The live preview file has no clean run with the fix yet. Every test has passed with it at least once, but at about 100% CPU one or two of the timed tests still failed in each run. Rerun it on a quiet machine.
 
 **Open.** The demo script needs Stop Motion UI 0.8, newer than the installed package (`STOP_MOTION_UI_ROOT`).
 
