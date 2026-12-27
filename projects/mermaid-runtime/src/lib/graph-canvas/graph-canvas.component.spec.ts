@@ -1,9 +1,12 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import mermaid from 'mermaid';
 import type { MermaidRuntime } from '../task-graph-model';
 import { GraphCanvasComponent } from './graph-canvas.component';
 
 describe('GraphCanvasComponent run and navigation state', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   function createCanvas() {
     const fixture = TestBed.createComponent(GraphCanvasComponent);
     const canvas = fixture.componentInstance;
@@ -28,11 +31,11 @@ describe('GraphCanvasComponent run and navigation state', () => {
     canvas.graphPathChange.subscribe((path) => events.push(`path ${path.join('/')}`));
     canvas.nodeSelected.subscribe((id) => events.push(`selected ${id}`));
 
-    expect(canvas.revealStep('missing')).toBeFalse();
-    expect(canvas.revealStep('pay', ['nowhere'])).toBeFalse();
+    expect(canvas.revealStep('missing')).toBe(false);
+    expect(canvas.revealStep('pay', ['nowhere'])).toBe(false);
     expect(events).toEqual([]);
     expect(canvas.failureIndex()).toBe(-1);
-    expect(canvas.showNextFailure()).toBeTrue();
+    expect(canvas.showNextFailure()).toBe(true);
     expect(events).toEqual(['path trip', 'selected pay']);
     expect(canvas.selectedNode()?.id).toBe('pay');
     expect(canvas.failureIndex()).toBe(0);
@@ -42,7 +45,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     fixture.componentRef.setInput('path', ['trip']);
     fixture.detectChanges();
     expect(canvas.selectedNode()?.id).toBe('pay');
-    expect(canvas.revealStep('log')).toBeTrue();
+    expect(canvas.revealStep('log')).toBe(true);
     expect(events).toEqual(['path trip', 'selected pay', 'selected log']);
   });
 
@@ -52,7 +55,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     fixture.componentRef.setInput('subgraphResolver', (node: MermaidRuntime.Node) => node.id === 'a' ? child : null);
     const failed = () => canvas.failures().map(({ path, node }) => [...path, node.id].join('/'));
     update([{ id: 'a', title: 'A', status: 'running' }]);
-    expect(failed()).withContext('may be an earlier run').toEqual([]);
+    expect(failed(), 'may be an earlier run').toEqual([]);
     fixture.componentRef.setInput('subgraphStatus', 'resolved');
     expect(failed()).toEqual(['a/inner']);
     fixture.componentRef.setInput('subgraphStatus', 'auto');
@@ -102,7 +105,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     const tick = async (progressPercent: number, activeChildNodeProgresses: number[], status = 'running') => {
       update([{ ...step, status, progressPercent, activeChildNodeProgresses }]);
       await new Promise(requestAnimationFrame);
-      expect(node.isConnected).toBeTrue();
+      expect(node.isConnected).toBe(true);
     };
     expect(trace.getBBox().width).toBeCloseTo(border.width);
     await tick(50, [0, 20, 40]);
@@ -124,7 +127,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     fixture.componentRef.setInput('childProgressRings', false);
     await tick(75, [10, 20]);
     expect(traces().length).toBe(1);
-    expect(trace.classList.contains('mr-node-progress-trace--child')).toBeFalse();
+    expect(trace.classList.contains('mr-node-progress-trace--child')).toBe(false);
     expect(trace.getBBox().width).toBeCloseTo(border.width);
     await tick(75, [], 'failed');
     expect(traces().length).toBe(0);
@@ -137,7 +140,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     const { fixture, canvas, update } = createCanvas();
     const render = mermaid.render.bind(mermaid);
     const finish: Array<(marker: string) => void> = [];
-    spyOn(mermaid, 'render').and.callFake((id, source, container) => {
+    vi.spyOn(mermaid, 'render').mockImplementation((id, source, container) => {
       if (!id.startsWith('mr-sg-preview-')) return render(id, source, container);
       return new Promise(resolve => finish.push(marker => resolve({
         diagramType: 'flowchart',
@@ -165,7 +168,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     finish[1]('middle');
     finish[0]('original');
     await new Promise(requestAnimationFrame);
-    expect(wrap.isConnected).toBeTrue();
+    expect(wrap.isConnected).toBe(true);
     expect(wrap.querySelector('svg')).toBe(thumbnail);
     expect(thumbnail?.getAttribute('data-result')).toBe('latest');
   });
@@ -182,7 +185,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
     const group = fixture.nativeElement.querySelector('.graph-canvas__mermaid .node') as SVGGElement;
     const shows = async (status: string) => {
       await new Promise(requestAnimationFrame);
-      expect(group.isConnected).toBeTrue();
+      expect(group.isConnected).toBe(true);
       expect(['done', 'failed'].filter(name => group.classList.contains(name))).toEqual([status]);
     };
     await shows('done');
@@ -233,7 +236,7 @@ describe('GraphCanvasComponent run and navigation state', () => {
 
   it('ignores replay completions and reports the following live result once with pulses off', () => {
     const { canvas, fixture, update } = createCanvas();
-    const settled = jasmine.createSpy('settled');
+    const settled = vi.fn();
     canvas.runSettled.subscribe(settled);
     fixture.componentRef.setInput('activityPulses', false);
     const node = { id: 'check', title: 'Check' };
@@ -245,12 +248,12 @@ describe('GraphCanvasComponent run and navigation state', () => {
     update([{ ...node, status: 'running' }]);
     update([{ ...node, status: 'complete' }]);
     update([{ ...node, status: 'complete' }]);
-    expect(settled).toHaveBeenCalledOnceWith(jasmine.objectContaining({ state: 'complete' }));
+    expect(settled).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ state: 'complete' }));
   });
 
   it('resolves a path supplied before its data and prunes invalid levels without echoing status changes', () => {
     const { canvas, fixture, update } = createCanvas();
-    const changed = jasmine.createSpy('changed');
+    const changed = vi.fn();
     canvas.graphPathChange.subscribe(changed);
     fixture.componentRef.setInput('path', ['outer', 'inner']);
     update([]);

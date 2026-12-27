@@ -112,6 +112,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-26 | Picked up find-in-graph and merged Angular 22 | [Checks pass apart from live preview tests that also fail on main](15_find-steps.md#angular-22-merge-check) | User review of the video, then land |
 | 2026-12-26 | [Vitest pilot](#vitest-pilot) | 180 tests passed under both runners. Affected runs caught a deliberate break and followed indirect imports. | Keep 63 tests in Chrome and trial targeted runs during edits |
 | 2026-12-26 | [Vitest migration](#vitest-migration) | 180 Node and 63 Chrome tests passed. CI runs both together. | Keep affected runs local to edits and run the full gate before merging |
+| 2026-12-27 | [Vitest browser tests](#vitest-browser-tests) | Migrated 65 Chromium tests and covered two late preview renders | Keep end-to-end checks separate |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 
@@ -154,3 +155,13 @@ Process times exclude queue waits. The 180 tests together took 4.56–5.92 s in 
 **Code-verified.** The first affected run selected all 24 files. The second skipped all of them. An intentional failure in the diagnostics test selected only that file, returned a failure twice, then passed all four tests after repair. The route geometry filter selected 18 tests. The next unchanged run skipped all files.
 
 **Open.** Selection depends on local run history. Browser, end-to-end and type checks still need their own gates. No cross-checkout reuse or complete detection of dynamic inputs has been established.
+
+## Vitest browser tests
+
+2026-12-27 · [Commands](../../README.md#testing-rendering-and-layout)
+
+**Code-verified.** The previous run passed 190 logic and 65 Karma tests. Angular now runs the same 11 browser files in headless Chromium through Vitest 5.1.2 and its Playwright provider. Both projects select only `*.spec.ts` for browser tests. The library tests run without Zone.js. Two graph-card host updates needed an explicit change notification.
+
+**Code-verified.** Both preview modes tried to schedule work on a destroyed view when Mermaid finished late. Two new tests reproduced the errors and passed after both components began discarding those results. The library and demo built, `npm test` passed 190 Node and 67 browser tests, and all 117 separate end-to-end tests passed. Existing build warnings remain.
+
+**Open.** Affected selection still covers only Node logic. No browser speedup or cross-checkout cache reuse has been established.

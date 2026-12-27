@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Component, provideZonelessChangeDetection, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { GraphCanvasComponent } from '../graph-canvas/graph-canvas.component';
@@ -125,7 +126,7 @@ describe('ActivityPreviewsComponent in a zoneless host', () => {
     expect(panel.textContent).toContain('floating row two');
     host.items.set([first, { ...second, id: 'run/b 2' }]);
     await fixture.whenStable();
-    expect(panel.isConnected).toBeFalse();
+    expect(panel.isConnected).toBe(false);
     expect(root.querySelector('[role=tabpanel]')?.textContent).toContain('floating frame one');
   });
 
@@ -151,7 +152,7 @@ describe('ActivityPreviewsComponent in a zoneless host', () => {
     expect(aside()).toEqual(['run/5', 'retry']);
     host.overflow.set('sidebar');
     await fixture.whenStable();
-    expect(aside()).toHaveSize(7);
+    expect(aside()).toHaveLength(7);
   });
 
   it('keeps every item in the sidebar when six anchors compete and closes completed dialogs', async () => {

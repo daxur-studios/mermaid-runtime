@@ -925,11 +925,11 @@ During edits, use Node 22.12+ on the 22.x line and choose the smallest relevant 
 
 - `npm run test:logic -- group-route-geometry` runs the matching Vitest file. Omit the filter for all logic tests.
 - `npm run test:affected` runs Vitest's experimental `--since-last-run` selection. The first run seeds the cache in this checkout. Subsequent runs select changed tests, tests that load changed modules and previous failures. An unchanged run can skip everything.
-- `npm run ng -- test mermaid-runtime --watch=false --browsers=ChromeHeadless --include=lib/graph-canvas/graph-canvas.component.spec.ts` targets a browser file relative to the project's source root. Set `CHROME_BIN` if the launcher cannot find Chrome.
+- `npm run ng -- test mermaid-runtime --watch=false --include=lib/graph-canvas/graph-canvas.component.spec.ts` targets a browser file relative to the project's source root. The Angular test builder uses Vitest with Playwright’s headless Chromium. Install the matching browser as in CI before the first run.
 
-Use `*.test.ts` with explicit imports from `vitest` for Node logic. Keep TestBed, DOM, SVG and rendering checks in Jasmine `*.spec.ts` files under the project's `src` directory. The fast Vitest commands omit type checking and browser tests. Run the full check before merging, especially after config, dependency or shared changes.
+Import test helpers from `vitest` in both suites. Use `*.test.ts` for Node logic and `*.spec.ts` under the project's `src` directory for TestBed, DOM, SVG and rendering checks. The logic and affected commands omit type checking and browser tests. Run the full check before merging, especially after config, dependency or shared changes.
 
-- `npm test` type-checks the logic tests and runs both projects' Vitest and ChromeHeadless suites. CI uses this command.
+- `npm test` type-checks the logic tests and runs Vitest in Node and Chromium for both projects. CI uses this command.
 - `npm run test:unit` runs the library tests. `npm run test:demo` runs the demo tests. Both type-check the shared logic tests.
 - `npm run check:consumer` after a build compiles both viewer types with the optional peer hidden.
 - `npm run test:e2e` starts the demo app and runs Playwright against the demo pages

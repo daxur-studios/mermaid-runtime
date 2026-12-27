@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { MermaidRuntime } from '../task-graph-model';
 import { readIconContent, resolveNodeStyle, toToneClass } from './node-kind.utils';
 

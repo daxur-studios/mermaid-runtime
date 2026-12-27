@@ -25,14 +25,17 @@
           "defaultConfiguration": "production"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
+            "runner": "vitest",
+            "browsers": [
+              "ChromiumHeadless"
+            ],
+            "include": [
+              "**/*.spec.ts"
             ],
             "tsConfig": "projects/mermaid-runtime/tsconfig.spec.json",
-            "inlineStyleLanguage": "scss"
+            "polyfills": []
           }
         }
       }
@@ -129,23 +132,16 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
+            "runner": "vitest",
+            "browsers": [
+              "ChromiumHeadless"
             ],
-            "tsConfig": "projects/demo/tsconfig.spec.json",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "projects/demo/public"
-              }
+            "include": [
+              "**/*.spec.ts"
             ],
-            "styles": [
-              "projects/demo/src/styles.scss"
-            ]
+            "tsConfig": "projects/demo/tsconfig.spec.json"
           }
         }
       }

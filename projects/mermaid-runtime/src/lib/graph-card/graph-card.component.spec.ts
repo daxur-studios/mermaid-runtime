@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -104,18 +105,19 @@ describe('GraphCardComponent & GraphCardListComponent', () => {
       // Click button inside actions slot
       actionBtn.nativeElement.click();
       fixture.detectChanges();
-      expect(host.actionClicked).toBeTrue();
-      expect(host.cardClicked).toBeFalse();
+      expect(host.actionClicked).toBe(true);
+      expect(host.cardClicked).toBe(false);
 
       // Click card background
       cardEl.nativeElement.click();
       fixture.detectChanges();
-      expect(host.cardClicked).toBeTrue();
+      expect(host.cardClicked).toBe(true);
     });
 
     it('supports static image header when headerImageSrc is passed', () => {
       host.sampleGraph = null;
       host.headerImage = 'https://example.com/thumb.png';
+      fixture.changeDetectorRef.markForCheck();
       fixture.detectChanges();
 
       const cardEl = fixture.debugElement.query(By.directive(GraphCardComponent));
@@ -135,6 +137,7 @@ describe('GraphCardComponent & GraphCardListComponent', () => {
 
     it('shows empty slot when empty is true', () => {
       host.listEmpty = true;
+      fixture.changeDetectorRef.markForCheck();
       fixture.detectChanges();
 
       const listEl = fixture.debugElement.query(By.directive(GraphCardListComponent));

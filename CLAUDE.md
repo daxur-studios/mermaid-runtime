@@ -62,7 +62,7 @@ The full convention is in the [runbook index](docs/runbook/00_index.md#working-c
 | --- | --- |
 | `npm run build` | Every library change |
 | `npm run demo:build` | Demo or public API changes |
-| `npm run test:unit` | Every library change (Karma, ChromeHeadless) |
+| `npm run test:unit` | Every library change ([Vitest in Node and headless Chromium](README.md#testing-rendering-and-layout)) |
 | `npm run test:e2e` | Rendering, layout, camera or navigation changes (Playwright starts the demo itself) |
 | `npm run check:agent-instructions` | After touching agent instruction files |
 

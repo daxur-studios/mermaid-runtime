@@ -30,6 +30,7 @@ scripts/deploy.local.json
 /connect.lock
 /coverage
 /artifacts/
+/.vitest/
 /playwright-report
 /test-results
 /libpeerconnection.log

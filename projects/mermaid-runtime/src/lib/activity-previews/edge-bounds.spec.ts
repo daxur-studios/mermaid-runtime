@@ -1,6 +1,9 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { edgeBounds } from './edge-bounds';
 
 describe('Activity preview edge clearance', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('uses the native SVG transform on a rendered path', () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -21,7 +24,7 @@ describe('Activity preview edge clearance', () => {
   function measure(data: string, matrix: DOMMatrix | null = new DOMMatrix().translate(10, 20).scale(2)) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', data);
-    spyOn(path, 'getScreenCTM').and.returnValue(matrix);
+    vi.spyOn(path, 'getScreenCTM').mockReturnValue(matrix);
     return edgeBounds(path, bounds);
   }
 

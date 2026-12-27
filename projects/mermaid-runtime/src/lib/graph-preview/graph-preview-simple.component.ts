@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -48,6 +49,7 @@ let instanceCounter = 0;
 export class GraphPreviewSimpleComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly hostElement = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
   private readonly instanceId = `mr-graph-preview-simple-${instanceCounter++}`;
@@ -135,7 +137,7 @@ export class GraphPreviewSimpleComponent {
     const renderId = `${this.instanceId}-${token}`;
     ensureMermaidTemporaryRenderIsolation(this.hostElement.nativeElement.ownerDocument);
     const { svg, bindFunctions } = await mermaid.render(renderId, source);
-    if (token !== this.renderToken) return;
+    if (this.destroyRef.destroyed || token !== this.renderToken) return;
 
     this.svg.set(this.sanitizer.bypassSecurityTrustHtml(svg));
     afterNextRender(

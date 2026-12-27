@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Component, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import mermaid from 'mermaid';
@@ -32,8 +33,10 @@ class EditorHost {
 }
 
 describe('custom flowcharts', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('keeps editable DOM, focus and one shared layout through status and caption updates', async () => {
-    const render = spyOn(mermaid, 'render').and.callThrough();
+    const render = vi.spyOn(mermaid, 'render');
     const fixture = TestBed.createComponent(EditorHost);
     const host = fixture.componentInstance;
     fixture.detectChanges();
@@ -81,7 +84,7 @@ describe('custom flowcharts', () => {
 
   it('discards late results after a new structure has settled', async () => {
     let fail!: (reason: Error) => void;
-    spyOn(mermaid, 'render').and.returnValue(new Promise((_, reject) => { fail = reject; }));
+    vi.spyOn(mermaid, 'render').mockReturnValue(new Promise((_, reject) => { fail = reject; }));
     const fixture = TestBed.createComponent(EditorHost);
     const host = fixture.componentInstance;
     fixture.detectChanges();

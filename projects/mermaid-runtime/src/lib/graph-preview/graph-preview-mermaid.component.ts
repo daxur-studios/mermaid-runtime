@@ -163,7 +163,7 @@ export class GraphPreviewMermaidComponent {
     const renderId = `${this.instanceId}-${token}`;
     ensureMermaidTemporaryRenderIsolation(this.hostElement.nativeElement.ownerDocument);
     const { svg, bindFunctions } = await mermaid.render(renderId, source);
-    if (token !== this.renderToken) return;
+    if (this.destroyRef.destroyed || token !== this.renderToken) return;
 
     this.svg.set(this.sanitizer.bypassSecurityTrustHtml(svg));
     afterNextRender(

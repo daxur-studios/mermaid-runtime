@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { MermaidRuntime } from '../task-graph-model';
@@ -63,12 +64,12 @@ describe('MediaPreviewComponent in a zoneless host', () => {
       kind: 'video', alt: 'Submit', src: 'data:video/webm;base64,AA==', poster: screenshot.src,
     });
     const video = root.querySelector('video')!;
-    expect(video.controls && video.muted && video.playsInline).toBeTrue();
-    expect(video.autoplay || video.loop).toBeFalse();
+    expect(video.controls && video.muted && video.playsInline).toBe(true);
+    expect(video.autoplay || video.loop).toBe(false);
     expect(video.poster).toBe(screenshot.src);
     expect(video.getAttribute('aria-label')).toBe('Submit');
     update(screenshot);
-    expect(video.hasAttribute('src')).toBeFalse();
+    expect(video.hasAttribute('src')).toBe(false);
     expect(root.querySelector('video')).toBeNull();
     expect(root.querySelector('img')).toBeTruthy();
   });

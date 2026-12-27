@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ROUTED_EDGE_ATTRIBUTE, routeGroupCrossings, type GroupCrossingPlan } from './group-edge-routing.utils';
 
 /**
@@ -49,8 +50,8 @@ describe('routeGroupCrossings', () => {
     const path = host.querySelector('path[data-id="L_tg0_tg1_0"]')!;
     const d = path.getAttribute('d')!;
     // in the path's own coordinates: out of the right edge of the first step, into the right edge of the second
-    expect(d.startsWith('M760,70 ')).toBeTrue();
-    expect(d.endsWith(' L760,260')).toBeTrue();
+    expect(d.startsWith('M760,70 ')).toBe(true);
+    expect(d.endsWith(' L760,260')).toBe(true);
     expect(path.getAttribute(ROUTED_EDGE_ATTRIBUTE)).toBe('true');
     expect(path.classList).toContain('flowchart-link');
   });
@@ -72,13 +73,13 @@ describe('routeGroupCrossings', () => {
 
     const path = host.querySelector('path[data-id="L_tg0_tg1_0"]')!;
     expect(path.getAttribute('d')).toBe('M400,140 C400,160 400,170 400,190');
-    expect(path.hasAttribute(ROUTED_EDGE_ATTRIBUTE)).toBeFalse();
+    expect(path.hasAttribute(ROUTED_EDGE_ATTRIBUTE)).toBe(false);
   });
 
   it('leaves arrows inside one group alone', () => {
     routeGroupCrossings(host, { ...PLAN, groupOfNode: new Map([['tg0', 'tgGrp0'], ['tg1', 'tgGrp0']]) });
 
-    expect(host.querySelector('path[data-id="L_tg0_tg1_0"]')!.hasAttribute(ROUTED_EDGE_ATTRIBUTE)).toBeFalse();
+    expect(host.querySelector('path[data-id="L_tg0_tg1_0"]')!.hasAttribute(ROUTED_EDGE_ATTRIBUTE)).toBe(false);
   });
 
   it('is safe to run twice', () => {

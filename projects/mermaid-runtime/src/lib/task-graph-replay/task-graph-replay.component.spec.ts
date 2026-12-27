@@ -1,8 +1,11 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import type { MermaidRuntime } from '../task-graph-model';
 import { TaskGraphReplayComponent } from './task-graph-replay.component';
 
 describe('TaskGraphReplayComponent', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   function createReplay() {
     const fixture = TestBed.createComponent(TaskGraphReplayComponent);
     const baseNodes: MermaidRuntime.Node[] = [
@@ -22,7 +25,7 @@ describe('TaskGraphReplayComponent', () => {
       { from: 'message', to: 'verify' }, { from: 'cache', to: 'verify' },
     ]);
     type ReplayState = Parameters<TaskGraphReplayComponent['stateChange']['emit']>[0];
-    const emitted = jasmine.createSpy<(state: ReplayState) => void>('stateChange');
+    const emitted = vi.fn<(state: ReplayState) => void>();
     fixture.componentInstance.stateChange.subscribe(state => emitted(state));
     fixture.detectChanges();
     fixture.componentInstance.startReplay();
@@ -39,7 +42,7 @@ describe('TaskGraphReplayComponent', () => {
       slider.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     }
-    return { click, seek, fixture, emitted, latest: () => emitted.calls.mostRecent().args[0], baseNodes, events };
+    return { click, seek, fixture, emitted, latest: () => emitted.mock.lastCall![0], baseNodes, events };
   }
 
   it('keeps parallel waits independent and leaves the join pending on failure', () => {
@@ -107,57 +110,57 @@ describe('TaskGraphReplayComponent', () => {
     expect(latest().currentNodeId).toBe('message');
   });
 
-  it('freezes progress and resumes the remaining time until the next event', fakeAsync(() => {
-    spyOn(performance, 'now').and.callFake(() => Date.now());
+  it('freezes progress and resumes the remaining time until the next event', () => {
+    vi.useFakeTimers();
     const { fixture, click, latest, emitted } = createReplay();
     fixture.componentRef.setInput('progressNodeIds', ['message']);
     fixture.detectChanges();
-    tick(1100);
+    vi.advanceTimersByTime(1100);
     fixture.detectChanges();
-    tick(480);
+    vi.advanceTimersByTime(480);
     click('Pause');
     const progress = latest().nodes[0].progressPercent;
     expect(progress).toBeGreaterThan(0);
-    const pausedCount = emitted.calls.count();
-    tick(6000);
+    const pausedCount = emitted.mock.calls.length;
+    vi.advanceTimersByTime(6000);
     fixture.detectChanges();
-    expect(emitted.calls.count()).toBe(pausedCount);
+    expect(emitted.mock.calls.length).toBe(pausedCount);
     expect(latest().nodes[0].progressPercent).toBe(progress);
     click('Play');
-    tick(610);
+    vi.advanceTimersByTime(610);
     fixture.detectChanges();
     expect(latest().currentEvent?.seq).toBe(1);
-    tick(20);
+    vi.advanceTimersByTime(20);
     fixture.detectChanges();
     expect(latest().currentEvent?.seq).toBe(2);
     fixture.destroy();
-  }));
+  });
 
-  it('preserves the fraction on speed changes and cancels the old clock on history replacement', fakeAsync(() => {
-    spyOn(performance, 'now').and.callFake(() => Date.now());
+  it('preserves the fraction on speed changes and cancels the old clock on history replacement', () => {
+    vi.useFakeTimers();
     const { fixture, latest, events, click } = createReplay();
     const speed: HTMLSelectElement = fixture.nativeElement.querySelector('select');
-    tick(550);
+    vi.advanceTimersByTime(550);
     speed.value = '500';
     speed.dispatchEvent(new Event('change'));
-    tick(249);
+    vi.advanceTimersByTime(249);
     fixture.detectChanges();
     expect(latest().currentEvent).toBeNull();
-    tick(1);
+    vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(latest().currentEvent).toEqual(events[0]);
     fixture.componentRef.setInput('events', [events[0]]);
     fixture.detectChanges();
-    tick(5000);
+    vi.advanceTimersByTime(5000);
     fixture.detectChanges();
     expect(latest().currentEvent).toBeNull();
     click('Play');
-    tick(500);
+    vi.advanceTimersByTime(500);
     fixture.detectChanges();
     expect(latest().currentEvent).toEqual(events[0]);
-    expect(fixture.nativeElement.querySelector('button[title="Play"]').disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('button[title="Play"]').disabled).toBe(true);
     fixture.destroy();
-  }));
+  });
 
   it('reconstructs progress when scrubbing and clears it on a direct seek to a retry', () => {
     const { fixture, events, seek, latest } = createReplay();

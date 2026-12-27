@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GROUP_LABEL_BACKDROP_CLASS, GROUP_LABEL_FOR_ATTRIBUTE, GROUP_LABEL_LAYER_CLASS, GROUP_LABEL_RAISE_PX, raiseGroupLabels } from './group-label.utils';
 
 /** A trimmed copy of the structure Mermaid renders for one group with one arrow and one node. */
