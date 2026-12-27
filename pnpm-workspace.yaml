@@ -1,0 +1,8 @@
+nodeLinker: hoisted
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  lmdb: true
+  msgpackr-extract: true
+overrides:
+  '@angular/build>@oxc-parser/binding-wasm32-wasi': '-'
