@@ -23,7 +23,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run demo -- --host 127.0.0.1 --port 4201',
+    command: 'pnpm run demo --host 127.0.0.1 --port 4201',
     url: 'http://127.0.0.1:4201/testing/layout-regression',
     reuseExistingServer: false,
     timeout: 120_000,

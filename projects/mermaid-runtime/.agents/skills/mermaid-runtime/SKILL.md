@@ -5,7 +5,7 @@ description: Add, theme, and debug the interactive Mermaid task-graph viewer fro
 
 # @daxur-studios/mermaid-runtime
 
-An Angular 20 library that renders a live, pan/zoomable **task graph** (a Mermaid flowchart)
+An Angular 22 library that renders a live, pan/zoomable **task graph** (a Mermaid flowchart)
 with status colours, progress traces, node grouping, subgraph drill-down, timeline replay,
 run cards and a pluggable ref-loader seam. It depends on nothing daemon-specific — the host
 adapts its own data to the `MermaidRuntime.*` model.
@@ -21,17 +21,17 @@ adapts its own data to the `MermaidRuntime.*` model.
 ## 2. Install and peers
 
 ```bash
-npm install @daxur-studios/mermaid-runtime@0.3.0
+pnpm add @daxur-studios/mermaid-runtime@0.3.0
 ```
 
 Required peers (unchanged from 0.1.0)
 
 ```json
 {
-  "@angular/common": "^20.3.0",
-  "@angular/core": "^20.3.0",
-  "@angular/cdk": "^20.0.0",
-  "@angular/material": "^20.0.0",
+  "@angular/common": "^22.0.0",
+  "@angular/core": "^22.0.0",
+  "@angular/cdk": "^22.0.0",
+  "@angular/material": "^22.0.0",
   "mermaid": "^11.16.0",
   "rxjs": "~7.8.0"
 }
@@ -402,8 +402,8 @@ group labels `--mr-group-label-*`, cards `--mr-card-*`) all ship with defaults.
 
 ## 7. Version notes
 
-- Current: `0.3.0`. Peers `@angular/{common,core} ^20.3.0`, `@angular/{cdk,material} ^20.0.0`,
-  `mermaid ^11.16.0`, `rxjs ~7.8.0`; `ngx-markdown ^20.1.0` optional.
+- Current: `0.3.0`. Peers `@angular/{common,core} ^22.0.0`, `@angular/{cdk,material} ^22.0.0`,
+  `mermaid ^11.16.0`, `rxjs ~7.8.0`; `ngx-markdown ^22.1.0` optional.
 - Single entry point: everything is at the package root (`selectors mr-*`).
 - Status values are an open union — extend the five built-ins with `[statusStyles]` and
   `[nodeKinds]` rather than forking the component.

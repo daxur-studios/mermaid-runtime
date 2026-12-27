@@ -22,7 +22,7 @@ const readme = readFileSync('README.md', 'utf8').replaceAll('\r', '');
 const skill = readFileSync('dist/mermaid-runtime/skills/mermaid-runtime/SKILL.md', 'utf8').replaceAll('\r', '');
 const pkg = JSON.parse(readFileSync('dist/mermaid-runtime/package.json', 'utf8'));
 const packageReadme = readFileSync('dist/mermaid-runtime/README.md', 'utf8').replaceAll('\r', '');
-const installCommand = `npm install ${pkg.name}@${pkg.version}`;
+const installCommand = `pnpm add ${pkg.name}@${pkg.version}`;
 strictEqual(skill.includes(installCommand), true, 'Skill must install the built version');
 strictEqual(readme.includes(installCommand), true, 'Upgrade instructions must include the built version');
 const requiredPeers = Object.fromEntries(Object.entries(pkg.peerDependencies)
