@@ -51,8 +51,8 @@ async function checkTrip(page, send, signal) {
   await capture('Verify route availability');
 }
 
-/** Release the browser before announcing a result, even if cancellation interrupts launch. */
-async function runCheck(launch, headless, send, signal) {
+/** Always release the browser, even if cancellation interrupts launch. Report a pass first, since shutdown can be slow. */
+async function runCheck(launch, headless, send, signal, onPassed) {
   signal.throwIfAborted();
   const browser = await launch({ headless, timeout: CHECK_TIMEOUT_MS });
   let closing;
@@ -64,6 +64,7 @@ async function runCheck(launch, headless, send, signal) {
     signal.addEventListener('abort', interrupt, { once: true });
     const page = await browser.newPage({ viewport: { width: 512, height: 320 }, offline: true });
     await checkTrip(page, send, signal);
+    onPassed();
   } finally {
     signal.removeEventListener('abort', interrupt);
     await close();
@@ -96,7 +97,7 @@ async function startTripBrowser(origin, launch = options => chromium.launch(opti
     response.flushHeaders();
     const send = (event, data) => response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     const previous = active;
-    if (previous && !previous.signal.aborted) {
+    if (previous && !previous.finished && !previous.signal.aborted) {
       send('busy', {});
       response.end();
       return;
@@ -106,24 +107,27 @@ async function startTripBrowser(origin, launch = options => chromium.launch(opti
     const { signal } = controller;
     const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     response.on('close', () => controller.abort());
-    // A rapid retry can arrive while Chromium from the cancelled attempt is closing.
-    // Reserve the single slot now, then wait for that browser to exit before launch.
-    const done = Promise.resolve(previous?.done)
-      .then(() => runCheck(launch, request.url.endsWith('0'), send, signal))
-      .then(() => signal.throwIfAborted())
-      .then(() => 'passed', error => {
-        if (!response.destroyed) console.error('Trip check failed:', error.message);
-        return 'failed';
-      });
-    active = { signal, done };
-    try {
-      const result = await done;
+    const check = { signal, finished: false };
+    const finish = result => {
+      check.finished = true;
       if (!response.destroyed) send(result, {});
-    } finally {
-      clearTimeout(timer);
-      if (active?.signal === signal) active = null;
       response.end();
-    }
+    };
+    // A new check can arrive while Chromium from a finished or cancelled one is closing.
+    // Reserve the single slot now, then wait for that browser to exit before launch.
+    check.done = Promise.resolve(previous?.done)
+      .then(() => runCheck(launch, request.url.endsWith('0'), send, signal, () => finish('passed')))
+      .catch(error => {
+        if (check.finished) console.error('Trip browser did not close:', error.message);
+        else {
+          if (!response.destroyed) console.error('Trip check failed:', error.message);
+          finish('failed');
+        }
+      });
+    active = check;
+    await check.done;
+    clearTimeout(timer);
+    if (active === check) active = null;
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);

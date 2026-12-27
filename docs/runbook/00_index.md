@@ -113,7 +113,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-26 | [Vitest pilot](#vitest-pilot) | 180 tests passed under both runners. Affected runs caught a deliberate break and followed indirect imports. | Keep 63 tests in Chrome and trial targeted runs during edits |
 | 2026-12-26 | [Vitest migration](#vitest-migration) | 180 Node and 63 Chrome tests passed. CI runs both together. | Keep affected runs local to edits and run the full gate before merging |
 | 2026-12-27 | [Vitest browser tests](#vitest-browser-tests) | Migrated 65 Chromium tests and covered two late preview renders | Keep end-to-end checks separate |
-| 2026-12-27 | Traced the live preview test failures | [Machine load, not a bug](15_find-steps.md#angular-22-merge-check) · both tests pass 3 out of 3 when run alone | None |
+| 2026-12-27 | Fixed the live preview test failures | [Slow browser shutdown could expire a passed check](15_find-steps.md#angular-22-merge-check) · heavy load can still expire a preview | Clean live preview run on a quiet machine, then land |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 

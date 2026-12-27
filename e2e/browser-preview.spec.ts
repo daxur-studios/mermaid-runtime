@@ -182,9 +182,46 @@ test('an immediate retry waits for the cancelled browser and starts a fresh prev
     expect(launches).toBe(2);
     expect(closes).toBe(1);
     await expect(page.getByText('Browser check passed.')).toBeVisible({ timeout: 10_000 });
-    expect(closes).toBe(2);
+    // The result does not wait for Chromium to exit.
+    await expect.poll(() => closes, { timeout: 15_000 }).toBe(2);
     await expect(heading).toHaveCount(0);
     expect(await waitForStableGraph(page)).toBe(generation);
+  } finally {
+    release();
+    server.close();
+  }
+});
+
+test('a pass is reported before a slow browser shutdown, and the next check still waits for it', async ({ baseURL }) => {
+  let release!: () => void;
+  const closing = new Promise<void>(resolve => { release = resolve; });
+  let launches = 0;
+  let closes = 0;
+  const server = await startTripBrowser(baseURL!, async options => {
+    launches++;
+    const browser = await chromium.launch(options);
+    return {
+      newPage: browser.newPage.bind(browser),
+      close: async () => {
+        await closing;
+        await browser.close();
+        closes++;
+      },
+    };
+  });
+  const check = () => fetch('http://127.0.0.1:' + checkPort(server) + '/check?headed=0', {
+    headers: { Origin: baseURL!, Accept: 'text/event-stream' }, signal: AbortSignal.timeout(12_000),
+  });
+  try {
+    expect(await (await check()).text()).toContain('event: passed');
+    expect(closes).toBe(0);
+    const next = await check();
+    expect(launches).toBe(1);
+    release();
+    const events = await next.text();
+    expect(events).not.toContain('event: busy');
+    expect(events).toContain('event: passed');
+    expect(launches).toBe(2);
   } finally {
     release();
     server.close();
