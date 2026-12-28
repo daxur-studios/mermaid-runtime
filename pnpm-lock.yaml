@@ -83,8 +83,8 @@ importers:
         version: 5.1.2(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.3.8(esbuild@0.28.2)(less@4.9.1)(sass-embedded@1.108.2)(sass@1.108.2)(tsx@4.23.15))
     optionalDependencies:
       '@daxur-studios/stop-motion-ui':
-        specifier: file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz
-        version: file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz
+        specifier: file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz
+        version: file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz
 
 packages:
 
@@ -337,9 +337,9 @@ packages:
   '@chevrotain/types@11.1.2':
     resolution: {integrity: sha512-U+HFai5+zmJCkK86QsaJtoITlboZHBqrVketcO2ROv865xfCMSFpELQoz1GkX5GzME8pTa+3kbKrZHQtI0gdbw==}
 
-  '@daxur-studios/stop-motion-ui@file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz':
-    resolution: {integrity: sha512-S8AvQknuKbzFlg4TSzStnm7kGk7aZUt/rxht/blagzxoZ7kXmGj14pzR77YDp1W+GZg0Gs4hDvtVGXPLsU5B1g==, tarball: file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz}
-    version: 0.2.0
+  '@daxur-studios/stop-motion-ui@file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz':
+    resolution: {integrity: sha512-Dhn480NgvMWrkzVfye+X6Eg5ZRTPCq4cbAvygzamX3cZWXLYVyBRIqJleFe/71fITQ4ALDZ54hAwp8rIXTHeug==, tarball: file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz}
+    version: 0.8.0
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -3351,7 +3351,7 @@ snapshots:
 
   '@chevrotain/types@11.1.2': {}
 
-  '@daxur-studios/stop-motion-ui@file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz':
+  '@daxur-studios/stop-motion-ui@file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz':
     dependencies:
       playwright: 1.61.1
       sharp: 0.35.5

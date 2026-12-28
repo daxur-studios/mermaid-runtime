@@ -59,6 +59,6 @@
     "vitest": "5.1.2"
   },
   "optionalDependencies": {
-    "@daxur-studios/stop-motion-ui": "file:ignore/packages/stop-motion-ui-0.2.0-sha256-218a6be5.tgz"
+    "@daxur-studios/stop-motion-ui": "file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz"
   }
 }
