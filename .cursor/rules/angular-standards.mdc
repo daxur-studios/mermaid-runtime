@@ -1,5 +1,5 @@
 ---
-description: Angular 20 rules for the mermaid-runtime library and demo — control flow, signal I/O, zoneless-safe, theming
+description: Angular 22 rules for the mermaid-runtime library and demo — control flow, signal I/O, zoneless-safe, theming
 globs: projects/**/*
 alwaysApply: false
 ---
