@@ -51,6 +51,8 @@ Plan: [Plan 019, runner review](../plans/019_runner-review.md) (camera and navig
 
 The helper now keeps one browser per mode (headless or headed) until it stops, and gives each check a fresh context. Closing a context took 6 to 17 ms. The time limits are unchanged. The live preview file passed 14 of 14 (every test twice, two workers) with the CPU at 100% throughout. Headed mode was not rerun.
 
+**Code-verified.** After a dependency change, the dev server's first page load took 45 seconds, so the first tests ran out of time. [Playwright setup](../../e2e/warm-demo.ts) now loads the demo once before any test. With `dev` merged, the live preview file passed 7 of 7 from an empty package cache and 7 of 7 from a warm one. The full browser suite was not rerun with this setup.
+
 **Code-verified.** The other 110 browser tests passed on `b49d03c`, with the packages from its pnpm lockfile.
 
 **Open.** The demo script needs Stop Motion UI 0.8, newer than the installed package (`STOP_MOTION_UI_ROOT`).
