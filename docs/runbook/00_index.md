@@ -116,6 +116,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-27 | [Vitest browser tests](#vitest-browser-tests) | Migrated 65 Chromium tests and covered two late preview renders | Keep end-to-end checks separate |
 | 2026-12-27 | Fixed the live preview test failures | [Checks now reuse one browser](15_find-steps.md#angular-22-merge-check) instead of waiting for Chromium to exit · 14 of 14 at full CPU load | Release decision |
 | 2026-12-27 | [Angular 22 package](#angular-22-package) | Aligned peer metadata, pnpm commands and CI | Verify remote CI before release |
+| 2026-12-28 | [Type-check the timing reporter](#optional-case-timings) | Shared the optional reporter configuration with the Node suite. The test type-check passes without global Node types. | Check both suites after runner changes |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 
