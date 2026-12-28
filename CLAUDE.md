@@ -66,6 +66,14 @@ The full convention is in the [runbook index](docs/runbook/00_index.md#working-c
 | `pnpm run test:e2e` | Rendering, layout, camera or navigation changes (Playwright starts the demo itself) |
 | `pnpm run check:agent-instructions` | After touching agent instruction files |
 
+- **Type checks use TypeScript 7.** With the owner's `ae` tool installed, run `ae app typecheck -p <tsconfig>` for each part you changed, and confirm it reports `ts7`:
+  - Library: `projects/mermaid-runtime/tsconfig.lib.json`
+  - Library browser tests: `projects/mermaid-runtime/tsconfig.spec.json`
+  - Demo: `projects/demo/tsconfig.app.json`
+  - Logic tests: `tsconfig.vitest.json` (`pnpm run test:unit` runs this one)
+- Always pass `-p`. The root `tsconfig.json` also matches ignored folders. No config covers `e2e/` yet.
+- That check skips Angular templates. The demo's shared app host (ngp) or `pnpm run demo:build` covers them.
+- TypeScript 6 stays installed because Angular 22's build, packaging and browser tests require it. CI uses it too.
 - Report results as they are: failing tests with their output, skipped steps as skipped.
 - Rendering waits on `requestAnimationFrame`. A hidden or background browser pane never fires it, so renders stall in "settling". Check visuals with headless Playwright instead.
 - Layout changes: record measured SVG sizes (before/after) in the runbook, as in [runbook 05](docs/runbook/05_group-layout-spike.md).

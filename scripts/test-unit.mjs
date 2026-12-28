@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { globSync } from 'node:fs';
+import { existsSync, globSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 
 const projects = ['mermaid-runtime', 'demo'];
 const [project, ...extra] = process.argv.slice(2);
@@ -13,9 +14,20 @@ function run(tool, ...args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+/** Use the shared TypeScript 7 check (`ae`) where it is installed. CI and other machines use the repo's TypeScript. */
+function typecheck(config) {
+  const command = process.platform === 'win32' ? 'ae.cmd' : 'ae';
+  const shared = !process.env['CI'] && (process.env['PATH'] ?? '').split(delimiter).some(folder => existsSync(join(folder, command)));
+  if (!shared) return run('node_modules/typescript/bin/tsc', '-p', config);
+  // Windows needs a shell to start a .cmd file. The arguments are fixed names from this script.
+  const result = spawnSync('ae app typecheck -p ' + config, { stdio: 'inherit', shell: true });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
 // Direct Vitest transpiles without type checking. Check both projects together
 // because the demo imports the library source.
-run('node_modules/typescript/bin/tsc', '-p', 'tsconfig.vitest.json');
+typecheck('tsconfig.vitest.json');
 const selected = project ? [project] : projects;
 run('node_modules/vitest/vitest.mjs', 'run', ...selected.map(name => 'projects/' + name));
 

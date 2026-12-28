@@ -117,6 +117,7 @@ Agents get these duties from [AGENTS.md](../../AGENTS.md#runbook-and-plans) (syn
 | 2026-12-27 | Fixed the live preview test failures | [Checks now reuse one browser](15_find-steps.md#angular-22-merge-check) instead of waiting for Chromium to exit · 14 of 14 at full CPU load | Release decision |
 | 2026-12-27 | [Angular 22 package](#angular-22-package) | Aligned peer metadata, pnpm commands and CI | Verify remote CI before release |
 | 2026-12-28 | [Type-check the timing reporter](#optional-case-timings) | Shared the optional reporter configuration with the Node suite. The test type-check passes without global Node types. | Check both suites after runner changes |
+| 2026-12-28 | Local type checks moved to TypeScript 7 | **User-reported:** TypeScript 7 is the standard. **Code-verified:** library, its browser tests, demo and logic tests pass on 7.1.2 and 6.0.3, and `test:unit` rejects a deliberate type error. Angular 22 tools and CI stay on 6.0.3 | **Open:** add a type check for `e2e/` (needs Node types) |
 
 This is an evolving engineering runbook, not an operational procedure for executing or resetting an environment.
 
